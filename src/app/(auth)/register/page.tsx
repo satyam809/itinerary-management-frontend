@@ -3,7 +3,6 @@
 import { useRouter } from "next/navigation"
 import { FormEvent, useEffect, useState } from "react"
 import { useAuth } from "@/features/auth/components/AuthProvider"
-import { getApiUrl } from "@/services/api"
 
 export default function RegisterPage() {
   const { isAuthenticated, isLoading, signUp } = useAuth()
@@ -47,7 +46,7 @@ export default function RegisterPage() {
       <div className="w-full max-w-md space-y-6 rounded-lg bg-white p-8 shadow-lg dark:bg-zinc-900">
         <div>
           <h1 className="text-3xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50">Create an account</h1>
-          <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">Sign up with email or Google.</p>
+          <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">Sign up with email.</p>
         </div>
 
         <form onSubmit={onSubmit} className="space-y-4">
@@ -102,15 +101,6 @@ export default function RegisterPage() {
             {submitting ? "Creating account…" : "Create account"}
           </button>
         </form>
-
-        <button
-          onClick={() => {
-            window.location.href = `${getApiUrl()}/auth/google`
-          }}
-          className="flex w-full items-center justify-center gap-3 rounded-lg border border-zinc-300 bg-white px-4 py-3 text-sm font-medium text-zinc-700 shadow-sm transition-colors hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
-        >
-          Sign up with Google
-        </button>
 
         <p className="text-center text-sm text-zinc-600 dark:text-zinc-400">
           Already have an account?{" "}

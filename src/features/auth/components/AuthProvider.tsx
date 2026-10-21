@@ -17,7 +17,6 @@ type AuthContextValue = {
   signIn: (email: string, password: string) => Promise<void>
   signUp: (input: { name?: string; email: string; password: string }) => Promise<void>
   signOut: () => void
-  completeGoogleSignIn: (token: string) => Promise<void>
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
@@ -65,13 +64,6 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
     setUser(null)
   }, [])
 
-  const completeGoogleSignIn = useCallback(async (token: string) => {
-    setToken(token)
-    const data = await apiFetch("/auth/me")
-    setUser(data.user)
-    setIsLoading(false)
-  }, [])
-
   const value = useMemo<AuthContextValue>(
     () => ({
       user,
@@ -80,9 +72,8 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
       signIn,
       signUp,
       signOut,
-      completeGoogleSignIn,
     }),
-    [user, isLoading, signIn, signUp, signOut, completeGoogleSignIn],
+    [user, isLoading, signIn, signUp, signOut],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
