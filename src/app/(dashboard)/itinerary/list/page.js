@@ -1,16 +1,10 @@
+"use client"
+
 import Link from "next/link"
-import { getServerSession } from "next-auth"
-import { redirect } from "next/navigation"
-import { listItinerariesByEmail } from "@/features/itinerary/services/saveItinerary"
-import { authOptions } from "@/services/auth"
+import { useEffect, useState } from "react"
+import { BUDGETS, DESTINATION_TYPES, optionLabel, TRAVEL_STYLES } from "@/features/itinerary/options"
+import { apiFetch } from "@/services/api"
 import { formatDate } from "@/utils/formatters"
-
-export const dynamic = "force-dynamic"
-
-function tripTypeLabel(tripType) {
-  if (!tripType) return ""
-  return tripType.charAt(0).toUpperCase() + tripType.slice(1)
-}
 
 function ViewIcon() {
   return (
@@ -32,54 +26,40 @@ function ViewIcon() {
   )
 }
 
-export default async function ListItineraryPage() {
-  const session = await getServerSession(authOptions)
+export default function ListItineraryPage() {
+  const [itineraries, setItineraries] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
 
-  if (!session?.user?.email) {
-    redirect("/login")
-  }
-
-  const itineraries = await listItinerariesByEmail(session.user.email)
+  useEffect(() => {
+    apiFetch("/itineraries")
+      .then((data) => setItineraries(Array.isArray(data) ? data : []))
+      .catch((err) => setError(err instanceof Error ? err.message : "Could not load itineraries"))
+      .finally(() => setLoading(false))
+  }, [])
 
   return (
     <main className="p-3 p-md-4">
       <h1 className="h3 mb-4">Itinerary List</h1>
 
-      {itineraries.length === 0 ? (
+      {loading ? <p className="text-muted mb-0">Loading...</p> : null}
+      {error ? <div className="alert alert-danger">{error}</div> : null}
+
+      {!loading && !error && itineraries.length === 0 ? (
         <p className="text-muted mb-0">No itineraries yet.</p>
-      ) : (
-        <>
-        <div className="d-md-none">
-          {itineraries.map((itinerary) => (
-            <article key={itinerary.id} className="card mb-3">
-              <div className="card-body">
-                <div className="d-flex justify-content-between align-items-start gap-2">
-                  <h2 className="h6 mb-1 text-break">{itinerary.destination}</h2>
-                  <Link
-                    href={`/itinerary/create?id=${itinerary.id}`}
-                    className="btn btn-outline-primary btn-sm d-inline-flex align-items-center justify-content-center flex-shrink-0"
-                    aria-label={`View ${itinerary.destination}`}
-                    title="View"
-                  >
-                    <ViewIcon />
-                  </Link>
-                </div>
-                <p className="text-muted small mb-0">
-                  {itinerary.days} {itinerary.days === 1 ? "day" : "days"}
-                  {itinerary.tripType ? ` · ${tripTypeLabel(itinerary.tripType)}` : ""}
-                  {` · ${formatDate(itinerary.createdAt)}`}
-                </p>
-              </div>
-            </article>
-          ))}
-        </div>
-        <div className="table-responsive d-none d-md-block">
+      ) : null}
+
+      {!loading && !error && itineraries.length > 0 ? (
+        <div className="table-responsive">
           <table className="table table-striped table-hover align-middle mb-0">
             <thead>
               <tr>
                 <th scope="col">Destination</th>
                 <th scope="col">Days</th>
-                <th scope="col">Trip Type</th>
+                <th scope="col">Destination Type</th>
+                <th scope="col">Travel Style</th>
+                <th scope="col">Budget</th>
+                <th scope="col">Starting Location</th>
                 <th scope="col">Created</th>
                 <th scope="col" className="text-end">
                   Action
@@ -93,7 +73,12 @@ export default async function ListItineraryPage() {
                   <td>
                     {itinerary.days} {itinerary.days === 1 ? "day" : "days"}
                   </td>
-                  <td>{tripTypeLabel(itinerary.tripType)}</td>
+                  <td>{optionLabel(DESTINATION_TYPES, itinerary.destinationType)}</td>
+                  <td>{optionLabel(TRAVEL_STYLES, itinerary.travelStyle)}</td>
+                  <td>{optionLabel(BUDGETS, itinerary.budget)}</td>
+                  <td className="text-truncate" style={{ maxWidth: 220 }} title={itinerary.startingLocation}>
+                    {itinerary.startingLocation}
+                  </td>
                   <td>{formatDate(itinerary.createdAt)}</td>
                   <td className="text-end">
                     <Link
@@ -110,8 +95,7 @@ export default async function ListItineraryPage() {
             </tbody>
           </table>
         </div>
-        </>
-      )}
+      ) : null}
     </main>
   )
 }

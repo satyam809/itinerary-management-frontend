@@ -1,30 +1,28 @@
-import { getServerSession } from "next-auth"
-import { redirect } from "next/navigation"
+"use client"
+
 import Image from "next/image"
-import { authOptions } from "@/services/auth"
+import { useAuth } from "@/features/auth/components/AuthProvider"
 
-export default async function DashboardPage() {
-  const session = await getServerSession(authOptions)
+export default function DashboardPage() {
+  const { user } = useAuth()
 
-  if (!session?.user) {
-    redirect("/login")
-  }
+  if (!user) return null
 
   return (
-    <main className="p-3 p-md-4">
-      <div className="d-flex flex-wrap align-items-center gap-3 mb-4">
-        {session.user.image && (
+    <main className="p-4">
+      <div className="d-flex align-items-center gap-3 mb-4">
+        {user.image && (
           <Image
-            src={session.user.image}
-            alt={session.user.name || "User"}
+            src={user.image}
+            alt={user.name || "User"}
             width={48}
             height={48}
             className="rounded-circle"
           />
         )}
         <div>
-          <h1 className="h4 mb-0">Welcome, {session.user.name}!</h1>
-          <p className="text-muted mb-0 text-break">{session.user.email}</p>
+          <h1 className="h4 mb-0">Welcome, {user.name}!</h1>
+          <p className="text-muted mb-0">{user.email}</p>
         </div>
       </div>
       <p className="text-muted mb-0">
