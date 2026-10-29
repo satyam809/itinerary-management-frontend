@@ -1,0 +1,35 @@
+name: CI/CD
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Deploy application
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USERNAME }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          script: |
+            cd /home/${{ secrets.EC2_USERNAME }}/apps/itinerary-management-frontend
+
+            git fetch origin main
+            git reset --hard origin/main
+
+            npm ci
+            npm run build
+
+            if pm2 describe itinerary-management-frontend > /dev/null 2>&1; then
+              PORT=3000 pm2 restart itinerary-management-frontend
+            else
+              PORT=3000 pm2 start npm --name itinerary-management-frontend -- start
+            fi
+
+            pm2 save
+            sudo systemctl reload nginx
