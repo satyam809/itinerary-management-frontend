@@ -1,5 +1,6 @@
 name: CI/CD
 
+
 on:
   push:
     branches:
@@ -14,22 +15,39 @@ jobs:
         uses: appleboy/ssh-action@v1.2.0
         with:
           host: ${{ secrets.EC2_HOST }}
-          username: ${{ secrets.EC2_USERNAME }}
+          username: ${{ secrets.EC2_USER }}
           key: ${{ secrets.EC2_SSH_KEY }}
+          script_stop: true
           script: |
-            cd /home/${{ secrets.EC2_USERNAME }}/apps/itinerary-management-frontend
+               APP_DIR=/home/${{ secrets.EC2_USER }}/apps/itinerary-management-frontend
 
-            git fetch origin main
-            git reset --hard origin/main
+               if [ -d "$APP_DIR/.git" ]; then
+                 cd "$APP_DIR"
+                 git fetch origin main
+                 git reset --hard origin/main
+               else
+                 mkdir -p /home/${{ secrets.EC2_USER }}/apps
+                 BACKUP_DIR="$APP_DIR.local-backup"
+                 rm -rf "$BACKUP_DIR"
+                 if [ -d "$APP_DIR" ]; then
+                   mv "$APP_DIR" "$BACKUP_DIR"
+                 fi
+                 git clone https://github.com/satyam809/itinerary-management-frontend.git "$APP_DIR"
+                 if [ -d "$BACKUP_DIR" ]; then
+                   find "$BACKUP_DIR" -maxdepth 1 -type f -name '.env*' -exec cp {} "$APP_DIR/" \;
+                   rm -rf "$BACKUP_DIR"
+                 fi
+                 cd "$APP_DIR"
+               fi
 
-            npm ci
-            npm run build
+               npm ci
+               npm run build
 
-            if pm2 describe itinerary-management-frontend > /dev/null 2>&1; then
-              PORT=3000 pm2 restart itinerary-management-frontend
-            else
-              PORT=3000 pm2 start npm --name itinerary-management-frontend -- start
-            fi
+               if pm2 describe itinerary-management-frontend >/dev/null 2>&1; then
+                 PORT=3000 pm2 restart itinerary-management-frontend --update-env
+               else
+                 PORT=3000 pm2 start npm --name itinerary-management-frontend -- start
+               fi
 
-            pm2 save
-            sudo systemctl reload nginx
+               pm2 save
+               sudo systemctl reload nginx
