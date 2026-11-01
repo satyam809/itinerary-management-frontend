@@ -18,6 +18,77 @@ export type ViewItinerary = {
 
 const selectClass = "form-select"
 
+function parseEditableContent(content?: string) {
+  if (!content) return null
+  try {
+    const trimmed = content.trim()
+    const fenced = trimmed.match(/^```(?:json)?\s*([\s\S]*?)```$/i)
+    const candidate = fenced ? fenced[1].trim() : trimmed
+    const start = candidate.indexOf("{")
+    const end = candidate.lastIndexOf("}")
+    const parsed = JSON.parse(candidate.slice(start, end + 1))
+    return parsed && typeof parsed === "object" && Array.isArray(parsed.days) ? parsed : null
+  } catch {
+    return null
+  }
+}
+
+function activityToText(items: unknown[] = []) {
+  return items.map((item) => {
+    if (typeof item === "string") return item
+    if (!item || typeof item !== "object") return String(item ?? "")
+    const activity = item as Record<string, unknown>
+    const name = String(activity.activity ?? activity.name ?? activity.title ?? activity.place ?? "")
+    const duration = String(activity.duration ?? activity.time ?? "")
+    const description = String(activity.description ?? activity.details ?? activity.note ?? "")
+    return [name, duration, description].filter((value) => value.trim()).join(" | ")
+  }).filter(Boolean).join("\n")
+}
+
+function textToActivities(text: string) {
+  return text.split("\n").map((line) => line.trim()).filter(Boolean).map((line) => {
+    const [name, duration = "", description = ""] = line.split("|").map((value) => value.trim())
+    return { activity: name, ...(duration ? { duration } : {}), ...(description ? { description } : {}) }
+  })
+}
+
+function stringListToText(items: unknown[] = []) {
+  return items.map((item) => typeof item === "string" ? item : activityToText([item])).filter(Boolean).join("\n")
+}
+
+function placeList(items: unknown[] = []) {
+  return items.map((item) => typeof item === "string" ? item : activityToText([item]))
+}
+
+function textToStrings(text: string) {
+  return text.split("\n").map((value) => value.trim()).filter(Boolean)
+}
+
+function PlusIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+      <path d="M12 5v14M5 12h14" />
+    </svg>
+  )
+}
+
+function TrashIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v5M14 11v5" />
+    </svg>
+  )
+}
+
+function SaveIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M5 3h12l2 2v16H5z" />
+      <path d="M8 3v6h8V3M8 21v-7h8v7" />
+    </svg>
+  )
+}
+
 function SelectField({
   id,
   label,
@@ -60,28 +131,80 @@ function SelectField({
   )
 }
 
-export default function ItineraryForm({ view = null }: { view?: ViewItinerary | null }) {
+export default function ItineraryForm({
+  view = null,
+  itinerary = null,
+  itineraryId = null,
+}: {
+  view?: ViewItinerary | null
+  itinerary?: ViewItinerary | null
+  itineraryId?: number | null
+}) {
+  const initial = view ?? itinerary
   const isView = Boolean(view)
-  const [destination, setDestination] = useState(view?.destination ?? "")
-  const [numberOfDays, setNumberOfDays] = useState(view ? String(view.days) : "")
-  const [destinationType, setDestinationType] = useState(view?.destinationType ?? "")
-  const [travelStyle, setTravelStyle] = useState(view?.travelStyle ?? "")
-  const [budget, setBudget] = useState(view?.budget ?? "")
-  const [startingLocation, setStartingLocation] = useState(view?.startingLocation ?? "")
+  const isEdit = Boolean(itinerary)
+  const [destination, setDestination] = useState(initial?.destination ?? "")
+  const [numberOfDays, setNumberOfDays] = useState(initial ? String(initial.days) : "")
+  const [destinationType, setDestinationType] = useState(initial?.destinationType ?? "")
+  const [travelStyle, setTravelStyle] = useState(initial?.travelStyle ?? "")
+  const [budget, setBudget] = useState(initial?.budget ?? "")
+  const [startingLocation, setStartingLocation] = useState(initial?.startingLocation ?? "")
   const [loading, setLoading] = useState(false)
-  const [result, setResult] = useState<string | null>(view?.content ?? null)
+  const [result, setResult] = useState<string | null>(initial?.content ?? null)
   const [error, setError] = useState<string | null>(null)
   const [savedMessage, setSavedMessage] = useState<string | null>(null)
+  const editableContent = useState(() => parseEditableContent(initial?.content))[0]
+  const [editableDays, setEditableDays] = useState<any[]>(() => editableContent?.days ?? [])
+  const [rawContentFallback, setRawContentFallback] = useState(initial?.content ?? "")
+
+  const updateEditableDay = (index: number, field: string, value: unknown) => {
+    setEditableDays((days) => days.map((day, dayIndex) => dayIndex === index ? { ...day, [field]: value } : day))
+  }
+
+  const addDay = () => {
+    const nextDay = editableDays.length + 1
+    setEditableDays((days) => [...days, { day: nextDay, title: "", morning: [], afternoon: [], evening: [] }])
+    setNumberOfDays(String(nextDay))
+  }
+
+  const removeDay = (index: number) => {
+    setEditableDays((days) => {
+      const remaining = days.filter((_, dayIndex) => dayIndex !== index).map((day, dayIndex) => ({ ...day, day: dayIndex + 1 }))
+      setNumberOfDays(String(remaining.length))
+      return remaining
+    })
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (isView) return
     setError(null)
-    setResult(null)
     setSavedMessage(null)
     setLoading(true)
 
     try {
+      if (isEdit && itineraryId) {
+        const content = editableContent
+          ? JSON.stringify({ ...editableContent, destination, days: editableDays }, null, 2)
+          : rawContentFallback
+        await apiFetch(`/itineraries/${itineraryId}`, {
+          method: "PUT",
+          body: JSON.stringify({
+            destination,
+            numberOfDays: Number(numberOfDays),
+            destinationType,
+            travelStyle,
+            budget,
+            startingLocation,
+            content,
+          }),
+        })
+        setResult(content)
+        setSavedMessage("Itinerary updated.")
+        return
+      }
+
+      setResult(null)
       const data = await apiFetch("/itineraries/generate", {
         method: "POST",
         body: JSON.stringify({
@@ -111,9 +234,9 @@ export default function ItineraryForm({ view = null }: { view?: ViewItinerary | 
         <div className="col-12">
           <div className="card h-100 border-0 mb-3">
             <div className="card-body d-flex flex-column p-3">
-              <h2 className="card-title text-center">{isView ? "Saved Trip" : "Plan Your Trip"}</h2>
+              <h2 className="card-title text-center">{isView ? "Saved Trip" : isEdit ? "Edit Trip Details" : "Plan Your Trip"}</h2>
 
-              <form onSubmit={handleSubmit} className="mt-3">
+              <form id="itinerary-edit-form" onSubmit={handleSubmit} className="mt-3">
                 <div className="row g-3">
                   <div className="col-12 col-md-6">
                     <label htmlFor="destination" className="form-label">Destination</label>
@@ -123,7 +246,7 @@ export default function ItineraryForm({ view = null }: { view?: ViewItinerary | 
                       onChange={setDestination}
                       onSelect={(s) => setDestination(s.display_name)}
                       placeholder="Enter destination (e.g., Paris, France)"
-                      disabled={isView}
+                      disabled={isView || isEdit}
                       required
                     />
                   </div>
@@ -136,7 +259,7 @@ export default function ItineraryForm({ view = null }: { view?: ViewItinerary | 
                       onChange={setStartingLocation}
                       onSelect={(s) => setStartingLocation(s.display_name)}
                       placeholder="City you are departing from"
-                      disabled={isView}
+                      disabled={isView || isEdit}
                       required
                     />
                   </div>
@@ -152,7 +275,7 @@ export default function ItineraryForm({ view = null }: { view?: ViewItinerary | 
                       min={1}
                       max={30}
                       required
-                      disabled={isView}
+                      disabled={isView || isEdit}
                       className="form-control"
                     />
                   </div>
@@ -165,7 +288,7 @@ export default function ItineraryForm({ view = null }: { view?: ViewItinerary | 
                       onChange={setDestinationType}
                       options={DESTINATION_TYPES}
                       placeholder="Select type"
-                      disabled={isView}
+                      disabled={isView || isEdit}
                     />
                   </div>
 
@@ -177,7 +300,7 @@ export default function ItineraryForm({ view = null }: { view?: ViewItinerary | 
                       onChange={setTravelStyle}
                       options={TRAVEL_STYLES}
                       placeholder="Select style"
-                      disabled={isView}
+                      disabled={isView || isEdit}
                     />
                   </div>
 
@@ -189,19 +312,142 @@ export default function ItineraryForm({ view = null }: { view?: ViewItinerary | 
                       onChange={setBudget}
                       options={BUDGETS}
                       placeholder="Select budget"
-                      disabled={isView}
+                      disabled={isView || isEdit}
                     />
                   </div>
 
-                  {!isView ? (
+                  {!isView && !isEdit ? (
                     <div className="col-12 d-flex justify-content-end">
-                      <button type="submit" className="btn btn-primary" disabled={loading}>
-                        {loading ? "Generating…" : "Generate"}
-                      </button>
+                      <button type="submit" className="btn btn-primary" disabled={loading}>Generate</button>
                     </div>
                   ) : null}
                 </div>
               </form>
+
+              {isEdit && editableContent ? (
+                <section className="mt-4">
+                  <div className="d-flex align-items-center justify-content-between mb-3">
+                    <h3 className="h5 mb-0">Day Details</h3>
+                    <button type="button" className="btn btn-outline-primary btn-sm d-inline-flex align-items-center justify-content-center" onClick={addDay} aria-label="Add day" title="Add Day"><PlusIcon /></button>
+                  </div>
+                  <div className="d-grid gap-3">
+                    {editableDays.map((day, index) => (
+                      <div className="border rounded p-3" key={`edit-day-${index}`}>
+                        <div className="d-flex align-items-center justify-content-between gap-2 mb-3">
+                          <label className="fw-semibold" htmlFor={`day-title-${index}`}>Day {index + 1}</label>
+                          <button type="button" className="btn btn-outline-danger btn-sm d-inline-flex align-items-center justify-content-center" onClick={() => removeDay(index)} aria-label={`Remove day ${index + 1}`} title={`Remove Day ${index + 1}`}>
+                            <TrashIcon />
+                          </button>
+                        </div>
+                        <div className="mb-3">
+                          <label className="form-label" htmlFor={`day-title-${index}`}>Title</label>
+                          <input
+                            id={`day-title-${index}`}
+                            className="form-control"
+                            value={day.title ?? ""}
+                            onChange={(e) => updateEditableDay(index, "title", e.target.value)}
+                          />
+                        </div>
+                        {(["morning", "afternoon", "evening"] as const).map((period) => (
+                          <div className="mb-3" key={period}>
+                            <label className="form-label text-capitalize" htmlFor={`day-${period}-${index}`}>
+                              {period}
+                            </label>
+                            <textarea
+                              id={`day-${period}-${index}`}
+                              className="form-control"
+                              rows={3}
+                              value={activityToText(day[period] ?? [])}
+                              onChange={(e) => updateEditableDay(index, period, textToActivities(e.target.value))}
+                              placeholder="Activity | Duration | Description (one per line)"
+                            />
+                          </div>
+                        ))}
+                        {(["places", "foodSuggestions", "travelTips"] as const).map((field) => (
+                          <div className="mb-3" key={field}>
+                            <label className="form-label" htmlFor={`day-${field}-${index}`}>
+                              {field === "foodSuggestions" ? "Food" : field === "travelTips" ? "Travel Tips" : "Places"}
+                            </label>
+                            {field === "places" ? (
+                              <div className="d-flex gap-2 align-items-start">
+                                <div className="d-grid gap-2 flex-grow-1">
+                                  {placeList(day[field] ?? []).map((place, placeIndex) => (
+                                    <DestinationInput
+                                      id={`day-place-${index}-${placeIndex}`}
+                                      key={`day-place-${index}-${placeIndex}`}
+                                      value={place}
+                                      placeholder="Search and select a place"
+                                      onChange={(value) => {
+                                        const places = placeList(day[field] ?? [])
+                                        places[placeIndex] = value
+                                        updateEditableDay(index, field, places.filter(Boolean))
+                                      }}
+                                    />
+                                  ))}
+                                </div>
+                                <div className="d-grid gap-2">
+                                  {placeList(day[field] ?? []).map((place, placeIndex) => (
+                                    <button
+                                      type="button"
+                                      key={`remove-place-${index}-${placeIndex}`}
+                                      className="btn btn-outline-danger btn-sm d-inline-flex align-items-center justify-content-center"
+                                      aria-label={`Remove place ${placeIndex + 1}`}
+                                      title="Remove Place"
+                                      onClick={() => {
+                                        const places = placeList(day[field] ?? [])
+                                        places.splice(placeIndex, 1)
+                                        updateEditableDay(index, field, places)
+                                      }}
+                                    >
+                                      <TrashIcon />
+                                    </button>
+                                  ))}
+                                  <button
+                                    type="button"
+                                    className="btn btn-outline-primary btn-sm d-inline-flex align-items-center justify-content-center"
+                                    aria-label="Add place"
+                                    title="Add Place"
+                                    onClick={() => updateEditableDay(index, field, [...placeList(day[field] ?? []), ""])}
+                                  >
+                                    <PlusIcon />
+                                  </button>
+                                </div>
+                              </div>
+                            ) : (
+                              <textarea
+                                id={`day-${field}-${index}`}
+                                className="form-control"
+                                rows={2}
+                                value={stringListToText(day[field] ?? [])}
+                                onChange={(e) => updateEditableDay(index, field, textToStrings(e.target.value))}
+                              />
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              ) : null}
+              {isEdit && !editableContent ? (
+                <div className="mt-4">
+                  <label htmlFor="itinerary-content" className="form-label">Itinerary Content</label>
+                  <textarea
+                    id="itinerary-content"
+                    className="form-control font-monospace"
+                    rows={16}
+                    value={rawContentFallback}
+                    onChange={(e) => setRawContentFallback(e.target.value)}
+                  />
+                </div>
+              ) : null}
+              {isEdit ? (
+                <div className="d-flex justify-content-end mt-4">
+                  <button type="submit" form="itinerary-edit-form" className="btn btn-primary d-inline-flex align-items-center justify-content-center" disabled={loading} aria-label="Update itinerary" title="Update">
+                    <SaveIcon />
+                  </button>
+                </div>
+              ) : null}
 
               {error && (
                 <div className="alert alert-danger mt-3">Error: {error}</div>
