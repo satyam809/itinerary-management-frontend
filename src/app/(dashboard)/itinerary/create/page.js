@@ -10,6 +10,7 @@ function CreateItinerary() {
   const rawId = params.get("id")
   const id = rawId ? Number(rawId) : NaN
   const requestedView = Number.isInteger(id) && id > 0
+  const mode = params.get("mode") === "edit" ? "edit" : requestedView ? "view" : "create"
   const [view, setView] = useState(null)
   const [missing, setMissing] = useState(false)
   const [loading, setLoading] = useState(requestedView)
@@ -34,14 +35,14 @@ function CreateItinerary() {
 
   return (
     <main className="p-3 p-md-4">
-      <h1 className="h3 mb-4">{view ? "View Itinerary" : "Create Itinerary"}</h1>
+      <h1 className="h3 mb-4">{mode === "edit" ? "Edit Itinerary" : view ? "View Itinerary" : "Create Itinerary"}</h1>
       {loading ? <p className="text-muted">Loading...</p> : null}
       {missing ? (
         <div className="alert alert-warning" role="alert">
           Itinerary not found.
         </div>
       ) : null}
-      {!loading ? <ItineraryForm view={view} /> : null}
+      {!loading ? <ItineraryForm view={mode === "view" ? view : null} itinerary={mode === "edit" ? view : null} itineraryId={mode === "edit" ? id : null} /> : null}
     </main>
   )
 }
