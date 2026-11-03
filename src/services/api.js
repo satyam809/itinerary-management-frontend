@@ -1,7 +1,21 @@
 const TOKEN_KEY = "itinerary_token";
 
 export function getApiUrl() {
-  return process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001";
+  const apiUrl = (
+    process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001"
+  ).replace(/\/$/, "");
+
+  if (
+    typeof window !== "undefined" &&
+    window.location.protocol === "https:" &&
+    apiUrl.startsWith("http://")
+  ) {
+    throw new Error(
+      "NEXT_PUBLIC_API_URL must use HTTPS when the frontend is served over HTTPS.",
+    );
+  }
+
+  return apiUrl;
 }
 
 export function getToken() {
