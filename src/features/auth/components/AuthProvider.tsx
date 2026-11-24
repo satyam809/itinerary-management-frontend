@@ -14,8 +14,7 @@ type AuthContextValue = {
   user: AuthUser | null
   isAuthenticated: boolean
   isLoading: boolean
-  signIn: (email: string, password: string) => Promise<void>
-  signUp: (input: { name?: string; email: string; password: string }) => Promise<void>
+  signInWithGoogle: (credential: string) => Promise<void>
   signOut: () => void
 }
 
@@ -41,19 +40,10 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
       .finally(() => setIsLoading(false))
   }, [])
 
-  const signIn = useCallback(async (email: string, password: string) => {
-    const data = await apiFetch("/auth/login", {
+  const signInWithGoogle = useCallback(async (credential: string) => {
+    const data = await apiFetch("/auth/google", {
       method: "POST",
-      body: JSON.stringify({ email, password }),
-    })
-    setToken(data.token)
-    setUser(data.user)
-  }, [])
-
-  const signUp = useCallback(async (input: { name?: string; email: string; password: string }) => {
-    const data = await apiFetch("/auth/register", {
-      method: "POST",
-      body: JSON.stringify(input),
+      body: JSON.stringify({ credential }),
     })
     setToken(data.token)
     setUser(data.user)
@@ -69,11 +59,10 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
       user,
       isAuthenticated: Boolean(user),
       isLoading,
-      signIn,
-      signUp,
+      signInWithGoogle,
       signOut,
     }),
-    [user, isLoading, signIn, signUp, signOut],
+    [user, isLoading, signInWithGoogle, signOut],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
