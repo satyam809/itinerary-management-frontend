@@ -1,14 +1,47 @@
 "use client"
 
+import Script from "next/script"
 import { useRouter } from "next/navigation"
-import { FormEvent, useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useAuth } from "@/features/auth/components/AuthProvider"
 
+type GoogleCredentialResponse = {
+  credential: string
+}
+
+type GoogleIdentity = {
+  accounts: {
+    id: {
+      initialize: (options: {
+        client_id: string
+        callback: (response: GoogleCredentialResponse) => void
+      }) => void
+      renderButton: (
+        element: HTMLElement,
+        options: {
+          theme: "outline"
+          size: "large"
+          text: "continue_with"
+          shape: "rectangular"
+          width: number
+        },
+      ) => void
+    }
+  }
+}
+
+declare global {
+  interface Window {
+    google?: GoogleIdentity
+  }
+}
+
 export default function LoginPage() {
-  const { isAuthenticated, isLoading, signIn } = useAuth()
+  const { isAuthenticated, isLoading, signInWithGoogle } = useAuth()
   const router = useRouter()
-  const [email, setEmail] = useState("")
-  const [password, setPassword] = useState("")
+  const buttonContainer = useRef<HTMLDivElement>(null)
+  const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID
+  const [scriptLoaded, setScriptLoaded] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
 
@@ -18,19 +51,32 @@ export default function LoginPage() {
     }
   }, [isAuthenticated, isLoading, router])
 
-  const onSubmit = async (event: FormEvent) => {
-    event.preventDefault()
-    setError(null)
-    setSubmitting(true)
-    try {
-      await signIn(email, password)
-      router.replace("/dashboard")
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Sign in failed")
-    } finally {
-      setSubmitting(false)
-    }
-  }
+  useEffect(() => {
+    if (!clientId || !scriptLoaded || !buttonContainer.current || !window.google) return
+
+    window.google.accounts.id.initialize({
+      client_id: clientId,
+      callback: async ({ credential }) => {
+        setError(null)
+        setSubmitting(true)
+        try {
+          await signInWithGoogle(credential)
+          router.replace("/dashboard")
+        } catch (err) {
+          setError(err instanceof Error ? err.message : "Google sign-in failed")
+        } finally {
+          setSubmitting(false)
+        }
+      },
+    })
+    window.google.accounts.id.renderButton(buttonContainer.current, {
+      theme: "outline",
+      size: "large",
+      text: "continue_with",
+      shape: "rectangular",
+      width: 360,
+    })
+  }, [clientId, router, scriptLoaded, signInWithGoogle])
 
   if (isLoading || isAuthenticated) {
     return (
@@ -45,54 +91,36 @@ export default function LoginPage() {
       <div className="w-full max-w-md space-y-8 rounded-lg bg-white p-6 shadow-lg sm:p-8 dark:bg-zinc-900">
         <div className="text-center">
           <h1 className="text-3xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50">Welcome</h1>
-          <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">Sign in to your account</p>
+          <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
+            Continue with Google to create an account or sign in.
+          </p>
         </div>
-
-        <form onSubmit={onSubmit} className="space-y-4">
-          <div>
-            <label htmlFor="email" className="mb-1 block text-sm font-medium text-zinc-700 dark:text-zinc-300">
-              Email
-            </label>
-            <input
-              id="email"
-              type="email"
-              autoComplete="email"
-              required
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100"
+        {clientId ? (
+          <>
+            <Script
+              src="https://accounts.google.com/gsi/client"
+              strategy="afterInteractive"
+              onReady={() => setScriptLoaded(true)}
+              onError={() => setError("Google sign-in could not be loaded. Please try again later.")}
             />
-          </div>
-          <div>
-            <label htmlFor="password" className="mb-1 block text-sm font-medium text-zinc-700 dark:text-zinc-300">
-              Password
-            </label>
-            <input
-              id="password"
-              type="password"
-              autoComplete="current-password"
-              required
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100"
-            />
-          </div>
-          {error ? <p className="text-sm text-red-600">{error}</p> : null}
-          <button
-            type="submit"
-            disabled={submitting}
-            className="w-full rounded-lg bg-zinc-900 px-4 py-3 text-sm font-medium text-white hover:bg-zinc-800 disabled:opacity-60 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-white"
-          >
-            {submitting ? "Signing in…" : "Sign in"}
-          </button>
-        </form>
-
-        <p className="text-center text-sm text-zinc-600 dark:text-zinc-400">
-          No account yet?{" "}
-          <a href="/register" className="font-medium text-zinc-900 underline dark:text-zinc-100">
-            Create one
-          </a>
-        </p>
+            <div className="flex min-h-10 justify-center" ref={buttonContainer} />
+            {scriptLoaded && !window.google ? (
+              <p role="alert" className="text-center text-sm text-red-600">
+                Google sign-in could not be initialized. Please try again later.
+              </p>
+            ) : null}
+          </>
+        ) : (
+          <p role="alert" className="text-center text-sm text-red-600">
+            Google sign-in is not configured. Set NEXT_PUBLIC_GOOGLE_CLIENT_ID to enable it.
+          </p>
+        )}
+        {submitting ? (
+          <p role="status" className="text-center text-sm text-zinc-600 dark:text-zinc-400">
+            Signing in…
+          </p>
+        ) : null}
+        {error ? <p role="alert" className="text-center text-sm text-red-600">{error}</p> : null}
       </div>
     </div>
   )

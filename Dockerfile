@@ -8,6 +8,7 @@ RUN npm ci
 COPY . ./
 
 # Public Next.js variables are embedded in the client bundle during the build.
+# Use https://api.example.com for a production HTTPS deployment.
 ARG NEXT_PUBLIC_API_URL=http://localhost:3001
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
 RUN npm run build

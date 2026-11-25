@@ -46,10 +46,51 @@ function ViewIcon() {
   )
 }
 
+function DeleteIcon() {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M3 6h18" />
+      <path d="M8 6V4h8v2" />
+      <path d="M19 6l-1 14H6L5 6" />
+      <path d="M10 11v5" />
+      <path d="M14 11v5" />
+    </svg>
+  )
+}
+
 export default function ListItineraryPage() {
   const [itineraries, setItineraries] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
+  const [deletingId, setDeletingId] = useState(null)
+
+  async function handleDelete(itinerary) {
+    if (!window.confirm(`Delete itinerary for ${itinerary.destination}? This cannot be undone.`)) {
+      return
+    }
+
+    setDeletingId(itinerary.id)
+    setError(null)
+    try {
+      await apiFetch(`/itineraries/${itinerary.id}`, { method: "DELETE" })
+      setItineraries((current) => current.filter((item) => item.id !== itinerary.id))
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not delete itinerary")
+    } finally {
+      setDeletingId(null)
+    }
+  }
 
   useEffect(() => {
     apiFetch("/itineraries")
@@ -118,6 +159,20 @@ export default function ListItineraryPage() {
                       >
                         <ViewIcon />
                       </Link>
+                      <button
+                        type="button"
+                        className="btn btn-outline-danger btn-sm d-inline-flex align-items-center justify-content-center"
+                        aria-label={`Delete ${itinerary.destination}`}
+                        title="Delete"
+                        disabled={deletingId === itinerary.id}
+                        onClick={() => handleDelete(itinerary)}
+                      >
+                        {deletingId === itinerary.id ? (
+                          <span className="spinner-border spinner-border-sm" aria-hidden="true" />
+                        ) : (
+                          <DeleteIcon />
+                        )}
+                      </button>
                     </div>
                   </td>
                 </tr>

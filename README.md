@@ -2,7 +2,7 @@ This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-
 
 ## Getting Started
 
-Start the API in `itinerary-creation-backend` first (`npm run start:dev`, port 3001). This app is the UI only. Set `NEXT_PUBLIC_API_URL` in `.env` (see `.env.example`).
+Start the API in `itinerary-creation-backend` first (`npm run start:dev`, port 3001). Set `NEXT_PUBLIC_API_URL` and `NEXT_PUBLIC_GOOGLE_CLIENT_ID` in `.env` (see `.env.example`). Configure the same Google OAuth web client ID as `GOOGLE_CLIENT_ID` in the API and add your frontend URL to its authorized JavaScript origins.
 
 Then run the development server:
 
