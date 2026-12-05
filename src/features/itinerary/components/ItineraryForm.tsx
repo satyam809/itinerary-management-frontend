@@ -1,6 +1,8 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState, type CSSProperties } from "react"
+import { EditorContent, useEditor } from "@tiptap/react"
+import StarterKit from "@tiptap/starter-kit"
 import DestinationInput from "./DestinationInput"
 import ItineraryResult from "./ItineraryResult"
 import { BUDGETS, DESTINATION_TYPES, TRAVEL_STYLES } from "@/features/itinerary/options"
@@ -18,7 +20,32 @@ export type ViewItinerary = {
 
 const selectClass = "form-select"
 
-function parseEditableContent(content?: string) {
+type EditableDay = {
+  [key: string]: unknown
+  day?: number
+  title?: string
+  morning?: unknown[]
+  afternoon?: unknown[]
+  evening?: unknown[]
+  places?: unknown[]
+  foodSuggestions?: unknown[]
+  travelTips?: unknown[]
+}
+
+type EditableContent = {
+  [key: string]: unknown
+  days: EditableDay[]
+}
+
+function asList(value: unknown): unknown[] {
+  return Array.isArray(value) ? value : []
+}
+
+function isEditableDay(value: unknown): value is EditableDay {
+  return Boolean(value && typeof value === "object" && !Array.isArray(value))
+}
+
+function parseEditableContent(content?: string): EditableContent | null {
   if (!content) return null
   try {
     const trimmed = content.trim()
@@ -26,8 +53,13 @@ function parseEditableContent(content?: string) {
     const candidate = fenced ? fenced[1].trim() : trimmed
     const start = candidate.indexOf("{")
     const end = candidate.lastIndexOf("}")
-    const parsed = JSON.parse(candidate.slice(start, end + 1))
-    return parsed && typeof parsed === "object" && Array.isArray(parsed.days) ? parsed : null
+    if (start === -1 || end <= start) return null
+    const parsed: unknown = JSON.parse(candidate.slice(start, end + 1))
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null
+    const data = parsed as Record<string, unknown>
+    return Array.isArray(data.days) && data.days.every(isEditableDay)
+      ? { ...data, days: data.days }
+      : null
   } catch {
     return null
   }
@@ -45,13 +77,6 @@ function activityToText(items: unknown[] = []) {
   }).filter(Boolean).join("\n")
 }
 
-function textToActivities(text: string) {
-  return text.split("\n").map((line) => line.trim()).filter(Boolean).map((line) => {
-    const [name, duration = "", description = ""] = line.split("|").map((value) => value.trim())
-    return { activity: name, ...(duration ? { duration } : {}), ...(description ? { description } : {}) }
-  })
-}
-
 function stringListToText(items: unknown[] = []) {
   return items.map((item) => typeof item === "string" ? item : activityToText([item])).filter(Boolean).join("\n")
 }
@@ -60,8 +85,124 @@ function placeList(items: unknown[] = []) {
   return items.map((item) => typeof item === "string" ? item : activityToText([item]))
 }
 
-function textToStrings(text: string) {
-  return text.split("\n").map((value) => value.trim()).filter(Boolean)
+function escapeHtml(text: string) {
+  return text.replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;",
+  })[character]!)
+}
+
+function toEditorHtml(text: string) {
+  if (/^\s*<(?:p|h[1-6]|ul|ol|blockquote)\b/i.test(text)) return text
+  return text.split(/\r?\n/).map((line) => `<p>${escapeHtml(line)}</p>`).join("")
+}
+
+function editorValue(items: unknown[], text: string) {
+  if (
+    items.length === 1 &&
+    typeof items[0] === "string" &&
+    /^\s*<(?:p|h[1-6]|ul|ol|blockquote)\b/i.test(items[0])
+  ) {
+    return items[0]
+  }
+  return toEditorHtml(text)
+}
+
+function ToolbarButton({
+  label,
+  active,
+  onClick,
+}: {
+  label: string
+  active?: boolean
+  onClick: () => void
+}) {
+  return (
+    <button
+      type="button"
+      className={`btn btn-sm ${active ? "btn-primary" : "btn-outline-secondary"}`}
+      aria-label={label}
+      aria-pressed={active}
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={onClick}
+    >
+      {label}
+    </button>
+  )
+}
+
+function RichTextEditor({
+  id,
+  label,
+  value,
+  onChange,
+  minHeight,
+}: {
+  id: string
+  label: string
+  value: string
+  onChange: (value: string) => void
+  minHeight: number
+}) {
+  const editor = useEditor({
+    extensions: [StarterKit],
+    content: value || "<p></p>",
+    immediatelyRender: false,
+    editorProps: {
+      attributes: {
+        id,
+        "aria-label": label,
+        class: "tiptap-content",
+      },
+    },
+    onUpdate: ({ editor: currentEditor }) => {
+      onChange(currentEditor.getText() ? currentEditor.getHTML() : "")
+    },
+  })
+
+  useEffect(() => {
+    if (editor && editor.getHTML() !== (value || "<p></p>")) {
+      editor.commands.setContent(value || "<p></p>", { emitUpdate: false })
+    }
+  }, [editor, value])
+
+  if (!editor) return null
+
+  return (
+    <div className="tiptap-editor">
+      <div className="tiptap-toolbar" role="toolbar" aria-label={`${label} formatting`}>
+        <ToolbarButton
+          label="Bold"
+          active={editor.isActive("bold")}
+          onClick={() => editor.chain().focus().toggleBold().run()}
+        />
+        <ToolbarButton
+          label="Italic"
+          active={editor.isActive("italic")}
+          onClick={() => editor.chain().focus().toggleItalic().run()}
+        />
+        <ToolbarButton
+          label="Heading"
+          active={editor.isActive("heading", { level: 3 })}
+          onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()}
+        />
+        <ToolbarButton
+          label="Bulleted list"
+          active={editor.isActive("bulletList")}
+          onClick={() => editor.chain().focus().toggleBulletList().run()}
+        />
+        <ToolbarButton
+          label="Numbered list"
+          active={editor.isActive("orderedList")}
+          onClick={() => editor.chain().focus().toggleOrderedList().run()}
+        />
+      </div>
+      <EditorContent editor={editor} style={{ "--tiptap-min-height": `${minHeight}px` } as CSSProperties} />
+    </div>
+  )
 }
 
 function PlusIcon() {
@@ -154,7 +295,7 @@ export default function ItineraryForm({
   const [error, setError] = useState<string | null>(null)
   const [savedMessage, setSavedMessage] = useState<string | null>(null)
   const editableContent = useState(() => parseEditableContent(initial?.content))[0]
-  const [editableDays, setEditableDays] = useState<any[]>(() => editableContent?.days ?? [])
+  const [editableDays, setEditableDays] = useState<EditableDay[]>(() => editableContent?.days ?? [])
   const [rawContentFallback, setRawContentFallback] = useState(initial?.content ?? "")
 
   const updateEditableDay = (index: number, field: string, value: unknown) => {
@@ -221,8 +362,8 @@ export default function ItineraryForm({
       if (data.itinerary?.id) {
         setSavedMessage("Itinerary saved.")
       }
-    } catch (err: any) {
-      setError(err?.message ?? String(err))
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : String(err))
     } finally {
       setLoading(false)
     }
@@ -353,13 +494,12 @@ export default function ItineraryForm({
                             <label className="form-label text-capitalize" htmlFor={`day-${period}-${index}`}>
                               {period}
                             </label>
-                            <textarea
+                            <RichTextEditor
                               id={`day-${period}-${index}`}
-                              className="form-control"
-                              rows={3}
-                              value={activityToText(day[period] ?? [])}
-                              onChange={(e) => updateEditableDay(index, period, textToActivities(e.target.value))}
-                              placeholder="Activity | Duration | Description (one per line)"
+                              label={`${period} activities`}
+                              minHeight={96}
+                              value={editorValue(asList(day[period]), activityToText(day[period] ?? []))}
+                              onChange={(value) => updateEditableDay(index, period, value ? [value] : [])}
                             />
                           </div>
                         ))}
@@ -414,12 +554,12 @@ export default function ItineraryForm({
                                 </div>
                               </div>
                             ) : (
-                              <textarea
+                              <RichTextEditor
                                 id={`day-${field}-${index}`}
-                                className="form-control"
-                                rows={2}
-                                value={stringListToText(day[field] ?? [])}
-                                onChange={(e) => updateEditableDay(index, field, textToStrings(e.target.value))}
+                                label={field === "foodSuggestions" ? "Food" : "Travel tips"}
+                                minHeight={72}
+                                value={editorValue(asList(day[field]), stringListToText(day[field] ?? []))}
+                                onChange={(value) => updateEditableDay(index, field, value ? [value] : [])}
                               />
                             )}
                           </div>

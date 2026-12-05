@@ -81,6 +81,20 @@ function parseLines(items: unknown[]): string[] {
     .filter(Boolean)
 }
 
+function isRichTextContent(value: unknown): value is string {
+  return typeof value === "string" && /^\s*<(?:p|h[1-6]|ul|ol|blockquote)\b/i.test(value)
+}
+
+function RichTextPreview({ content }: { content: string }) {
+  return (
+    <div className="itin-rich-text">
+      <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeRaw]}>
+        {content}
+      </ReactMarkdown>
+    </div>
+  )
+}
+
 function parseItineraryJson(text: string): ItineraryJson | null {
   const trimmed = text.trim()
   const fenced = trimmed.match(/^```(?:json)?\s*([\s\S]*?)```$/i)
@@ -107,6 +121,15 @@ function PeriodColumn({
   tone: "morning" | "afternoon" | "evening"
   items: unknown[]
 }) {
+  if (items.length === 1 && isRichTextContent(items[0])) {
+    return (
+      <section className={`itin-period itin-period-${tone}`}>
+        <h4 className="itin-period-label">{label}</h4>
+        <RichTextPreview content={items[0]} />
+      </section>
+    )
+  }
+
   const activities = items.map(parseActivity).filter((item): item is Activity => Boolean(item))
   if (!activities.length) return null
 
@@ -128,6 +151,16 @@ function PeriodColumn({
 
 function PillList({ label, items }: { label: string; items: string[] }) {
   if (!items.length) return null
+
+  if (items.length === 1 && isRichTextContent(items[0])) {
+    return (
+      <div>
+        <h4>{label}</h4>
+        <RichTextPreview content={items[0]} />
+      </div>
+    )
+  }
+
   return (
     <div>
       <h4>{label}</h4>
@@ -193,8 +226,13 @@ function StructuredItinerary({ data, meta }: { data: ItineraryJson; meta: Itiner
 
       {data.days.map((day, index) => {
         const places = parseLines(asList(day.places))
-        const food = parseLines(asList(day.foodSuggestions))
-        const dayTips = parseLines(asList(day.travelTips))
+        const foodItems = asList(day.foodSuggestions)
+        const travelTipItems = asList(day.travelTips)
+        const food = parseLines(foodItems)
+        const dayTips = parseLines(travelTipItems)
+        const richTravelTips = travelTipItems.length === 1 && isRichTextContent(travelTipItems[0])
+          ? travelTipItems[0]
+          : null
 
         return (
           <article className="itin-day" id={`itin-day-${index}`} key={`${day.day ?? index}-${day.title ?? index}`}>
@@ -214,11 +252,15 @@ function StructuredItinerary({ data, meta }: { data: ItineraryJson; meta: Itiner
                 {dayTips.length ? (
                   <div>
                     <h4>Tips</h4>
-                    <ul className="itin-note-list">
-                      {dayTips.map((tip, tipIndex) => (
-                        <li key={tipIndex}>{tip}</li>
-                      ))}
-                    </ul>
+                    {richTravelTips ? (
+                      <RichTextPreview content={richTravelTips} />
+                    ) : (
+                      <ul className="itin-note-list">
+                        {dayTips.map((tip, tipIndex) => (
+                          <li key={tipIndex}>{tip}</li>
+                        ))}
+                      </ul>
+                    )}
                   </div>
                 ) : null}
               </div>
