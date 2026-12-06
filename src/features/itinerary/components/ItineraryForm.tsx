@@ -509,27 +509,27 @@ export default function ItineraryForm({
                               {field === "foodSuggestions" ? "Food" : field === "travelTips" ? "Travel Tips" : "Places"}
                             </label>
                             {field === "places" ? (
-                              <div className="d-flex gap-2 align-items-start">
-                                <div className="d-grid gap-2 flex-grow-1">
-                                  {placeList(day[field] ?? []).map((place, placeIndex) => (
-                                    <DestinationInput
-                                      id={`day-place-${index}-${placeIndex}`}
-                                      key={`day-place-${index}-${placeIndex}`}
-                                      value={place}
-                                      placeholder="Search and select a place"
-                                      onChange={(value) => {
-                                        const places = placeList(day[field] ?? [])
-                                        places[placeIndex] = value
-                                        updateEditableDay(index, field, places.filter(Boolean))
-                                      }}
-                                    />
-                                  ))}
-                                </div>
-                                <div className="d-grid gap-2">
-                                  {placeList(day[field] ?? []).map((place, placeIndex) => (
+                              <div className="d-flex flex-wrap gap-2 align-items-start">
+                                {placeList(day[field] ?? []).map((place, placeIndex) => (
+                                  <div
+                                    className="d-flex gap-2 align-items-start"
+                                    key={`day-place-${index}-${placeIndex}`}
+                                    style={{ flex: "1 1 240px", minWidth: 0 }}
+                                  >
+                                    <div className="flex-grow-1" style={{ minWidth: 0 }}>
+                                      <DestinationInput
+                                        id={`day-place-${index}-${placeIndex}`}
+                                        value={place}
+                                        placeholder="Search and select a place"
+                                        onChange={(value) => {
+                                          const places = placeList(day[field] ?? [])
+                                          places[placeIndex] = value
+                                          updateEditableDay(index, field, places.filter(Boolean))
+                                        }}
+                                      />
+                                    </div>
                                     <button
                                       type="button"
-                                      key={`remove-place-${index}-${placeIndex}`}
                                       className="btn btn-outline-danger btn-sm d-inline-flex align-items-center justify-content-center"
                                       aria-label={`Remove place ${placeIndex + 1}`}
                                       title="Remove Place"
@@ -541,17 +541,17 @@ export default function ItineraryForm({
                                     >
                                       <TrashIcon />
                                     </button>
-                                  ))}
-                                  <button
-                                    type="button"
-                                    className="btn btn-outline-primary btn-sm d-inline-flex align-items-center justify-content-center"
-                                    aria-label="Add place"
-                                    title="Add Place"
-                                    onClick={() => updateEditableDay(index, field, [...placeList(day[field] ?? []), ""])}
-                                  >
-                                    <PlusIcon />
-                                  </button>
-                                </div>
+                                  </div>
+                                ))}
+                                <button
+                                  type="button"
+                                  className="btn btn-outline-primary btn-sm d-inline-flex align-items-center justify-content-center"
+                                  aria-label="Add place"
+                                  title="Add Place"
+                                  onClick={() => updateEditableDay(index, field, [...placeList(day[field] ?? []), ""])}
+                                >
+                                  <PlusIcon />
+                                </button>
                               </div>
                             ) : (
                               <RichTextEditor
