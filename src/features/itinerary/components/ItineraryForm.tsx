@@ -1,8 +1,10 @@
 "use client"
 
-import { useEffect, useState, type CSSProperties } from "react"
+import { useEffect, useRef, useState, type CSSProperties } from "react"
 import { EditorContent, useEditor } from "@tiptap/react"
 import StarterKit from "@tiptap/starter-kit"
+import html2canvas from "html2canvas"
+import { jsPDF } from "jspdf"
 import DestinationInput from "./DestinationInput"
 import ItineraryResult from "./ItineraryResult"
 import { BUDGETS, DESTINATION_TYPES, TRAVEL_STYLES } from "@/features/itinerary/options"
@@ -230,6 +232,16 @@ function SaveIcon() {
   )
 }
 
+function DownloadIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 3v12" />
+      <path d="m7 10 5 5 5-5" />
+      <path d="M5 21h14" />
+    </svg>
+  )
+}
+
 function SelectField({
   id,
   label,
@@ -297,6 +309,104 @@ export default function ItineraryForm({
   const editableContent = useState(() => parseEditableContent(initial?.content))[0]
   const [editableDays, setEditableDays] = useState<EditableDay[]>(() => editableContent?.days ?? [])
   const [rawContentFallback, setRawContentFallback] = useState(initial?.content ?? "")
+
+  const exportContentRef = useRef<HTMLDivElement>(null)
+
+  const exportPdf = async () => {
+    const exportContent = exportContentRef.current
+    if (!exportContent) {
+      setError("Unable to export the itinerary.")
+      return
+    }
+
+    const pdf = new jsPDF({ unit: "mm", format: "a4" })
+    const pageWidth = pdf.internal.pageSize.getWidth()
+    const pageHeight = pdf.internal.pageSize.getHeight()
+    const margin = 10
+    const contentWidth = pageWidth - margin * 2
+    const contentHeight = pageHeight - margin * 2
+    const fileName = (destination || "itinerary").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "itinerary"
+    setError(null)
+    const exportClone = exportContent.cloneNode(true) as HTMLDivElement
+    exportClone.classList.add("itinerary-pdf-export")
+    exportClone.setAttribute("aria-hidden", "true")
+    Object.assign(exportClone.style, {
+      position: "absolute",
+      left: "0",
+      top: "0",
+      width: "1050px",
+      margin: "0",
+      zIndex: "-1",
+      pointerEvents: "none",
+      background: "#fff",
+      height: "auto",
+      minHeight: "0",
+      marginBottom: "0",
+      paddingBottom: "0",
+    })
+    exportClone.querySelectorAll<HTMLElement>(".itin-day-nav").forEach((nav) => {
+      nav.style.position = "static"
+    })
+    document.body.appendChild(exportClone)
+
+    try {
+      await document.fonts.ready
+      const canvas = await html2canvas(exportClone, {
+        backgroundColor: "#fff",
+        scale: 1.5,
+        useCORS: true,
+        windowWidth: 1050,
+        width: 1050,
+        scrollX: 0,
+        scrollY: 0,
+      })
+      const rootTop = exportClone.getBoundingClientRect().top
+      const pixelsPerCssPixel = canvas.width / exportClone.offsetWidth
+      const lastContent = exportClone.querySelector<HTMLElement>(
+        ".itin, .markdown-container, .itin-empty",
+      )
+      const contentBottom = lastContent
+        ? Math.min(canvas.height, Math.ceil((lastContent.getBoundingClientRect().bottom - rootTop) * pixelsPerCssPixel))
+        : canvas.height
+      const pagePixelHeight = canvas.width * contentHeight / contentWidth
+      const sectionEnds = Array.from(
+        exportClone.querySelectorAll<HTMLElement>(".itin-hero, .itin-day-nav, .itin-day, .itin-panels"),
+      )
+        .map((section) => (section.getBoundingClientRect().bottom - rootTop) * pixelsPerCssPixel)
+        .filter((end) => end > 0 && end < contentBottom)
+        .sort((a, b) => a - b)
+
+      let sourceY = 0
+      let pageIndex = 0
+      while (sourceY < contentBottom) {
+        const maxPageEnd = Math.min(sourceY + pagePixelHeight, contentBottom)
+        const safePageEnd = sectionEnds
+          .filter((end) => end > sourceY && end <= maxPageEnd)
+          .at(-1)
+        const minUsefulPageEnd = maxPageEnd - pagePixelHeight * 0.05
+        const pageEnd = safePageEnd && safePageEnd >= minUsefulPageEnd ? safePageEnd : maxPageEnd
+        const sliceHeight = Math.ceil(pageEnd - sourceY)
+        const pageCanvas = document.createElement("canvas")
+        pageCanvas.width = canvas.width
+        pageCanvas.height = sliceHeight
+        const context = pageCanvas.getContext("2d")
+        if (!context) throw new Error("Unable to prepare the itinerary PDF page.")
+        context.drawImage(canvas, 0, sourceY, canvas.width, sliceHeight, 0, 0, canvas.width, sliceHeight)
+
+        if (pageIndex > 0) pdf.addPage()
+        const imageHeight = sliceHeight * contentWidth / canvas.width
+        pdf.addImage(pageCanvas, "PNG", margin, margin, contentWidth, imageHeight)
+        sourceY = pageEnd
+        pageIndex += 1
+      }
+
+      pdf.save(`${fileName}.pdf`)
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Unable to export the itinerary.")
+    } finally {
+      exportClone.remove()
+    }
+  }
 
   const updateEditableDay = (index: number, field: string, value: unknown) => {
     setEditableDays((days) => days.map((day, dayIndex) => dayIndex === index ? { ...day, [field]: value } : day))
@@ -375,7 +485,17 @@ export default function ItineraryForm({
         <div className="col-12">
           <div className="card h-100 border-0 mb-3">
             <div className="card-body d-flex flex-column p-3">
-              <h2 className="card-title text-center">{isView ? "Saved Trip" : isEdit ? "Edit Trip Details" : "Plan Your Trip"}</h2>
+              <div className="d-flex align-items-center justify-content-between gap-2">
+                <h2 className="card-title mb-0">{isView ? "Saved Trip" : isEdit ? "Edit Trip Details" : "Plan Your Trip"}</h2>
+                {(isView || isEdit) ? (
+                  <div>
+                    <button className="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-2" type="button" onClick={exportPdf}>
+                      <DownloadIcon />
+                      <span>Export</span>
+                    </button>
+                  </div>
+                ) : null}
+              </div>
 
               <form id="itinerary-edit-form" onSubmit={handleSubmit} className="mt-3">
                 <div className="row g-3">
@@ -604,7 +724,7 @@ export default function ItineraryForm({
 
         <div className="col-12">
           <div className="card border-0 mb-3">
-            <div className="card-body p-2 p-md-3">
+            <div className="card-body p-2 p-md-3" ref={exportContentRef}>
               <ItineraryResult
                 result={result}
                 loading={loading}

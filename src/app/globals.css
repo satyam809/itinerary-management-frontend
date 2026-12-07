@@ -169,6 +169,45 @@ body {
   scroll-margin-top: 3.25rem;
 }
 
+.itinerary-pdf-export,
+.itinerary-pdf-export .itin,
+.itinerary-pdf-export .itin-day,
+.itinerary-pdf-export .itin-periods,
+.itinerary-pdf-export .itin-extra,
+.itinerary-pdf-export .itin-panels {
+  height: auto !important;
+  min-height: 0 !important;
+}
+
+.itinerary-pdf-export .itin-periods,
+.itinerary-pdf-export .itin-extra,
+.itinerary-pdf-export .itin-panels,
+.itinerary-pdf-export .itin-day {
+  break-inside: auto;
+  page-break-inside: auto;
+}
+
+.itinerary-pdf-export .itin-period,
+.itinerary-pdf-export .itin-activity,
+.itinerary-pdf-export .itin-panel {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.itinerary-pdf-export h1,
+.itinerary-pdf-export h2,
+.itinerary-pdf-export h3,
+.itinerary-pdf-export h4,
+.itinerary-pdf-export h5 {
+  break-after: avoid;
+  page-break-after: avoid;
+}
+
+body > .itinerary-pdf-export:last-child {
+  margin-bottom: 0;
+  padding-bottom: 0;
+}
+
 .itin-day-head {
   display: flex;
   align-items: flex-start;
