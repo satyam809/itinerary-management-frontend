@@ -8,13 +8,11 @@ export default function SettingsPage() {
 
   if (!user) return null
 
-  const { id, name, email, image } = user
+  const { name, email, image } = user
 
   const details = [
-    { label: "User ID", value: id },
     { label: "Name", value: name },
     { label: "Email", value: email },
-    { label: "Profile Image URL", value: image },
   ]
 
   return (
