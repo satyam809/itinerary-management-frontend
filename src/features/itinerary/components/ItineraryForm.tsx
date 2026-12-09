@@ -428,19 +428,21 @@ export default function ItineraryForm({
         <div className="col-12">
           <div className="card h-100 border-0 mb-3">
             <div className="card-body d-flex flex-column p-3">
-              <div className="d-flex align-items-center justify-content-between gap-2">
-                <h2 className="card-title mb-0">{isView ? "Saved Trip" : isEdit ? "Edit Trip Details" : "Plan Your Trip"}</h2>
-                {(isView || isEdit) ? (
-                  <div>
-                    <button className="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-2" type="button" onClick={exportPdf}>
-                      <DownloadIcon />
-                      <span>Export</span>
-                    </button>
-                  </div>
-                ) : null}
-              </div>
+              {(isView || isEdit) ? (
+                <div className="d-flex justify-content-end">
+                  <button className="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-2" type="button" onClick={exportPdf}>
+                    <DownloadIcon />
+                    <span>Export</span>
+                  </button>
+                </div>
+              ) : null}
 
-              <form id="itinerary-edit-form" onSubmit={handleSubmit(onSubmit)} className="mt-3">
+              <form
+                id="itinerary-edit-form"
+                onSubmit={handleSubmit(onSubmit)}
+                className={isEdit ? "mt-3" : ""}
+                hidden={isView}
+              >
                 <div className="row g-3">
                   <div className="col-12 col-md-6">
                     <label htmlFor="destination" className="form-label">Destination</label>
