@@ -5,6 +5,7 @@ import { EditorContent, useEditor } from "@tiptap/react"
 import StarterKit from "@tiptap/starter-kit"
 import html2canvas from "html2canvas"
 import { jsPDF } from "jspdf"
+import { Controller, useForm } from "react-hook-form"
 import DestinationInput from "./DestinationInput"
 import ItineraryResult from "./ItineraryResult"
 import { BUDGETS, DESTINATION_TYPES, TRAVEL_STYLES } from "@/features/itinerary/options"
@@ -18,6 +19,15 @@ export type ViewItinerary = {
   budget: string
   startingLocation: string
   content: string
+}
+
+type ItineraryFormValues = {
+  destination: string
+  numberOfDays: string
+  destinationType: string
+  travelStyle: string
+  budget: string
+  startingLocation: string
 }
 
 const selectClass = "form-select"
@@ -268,7 +278,6 @@ function SelectField({
         id={id}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        required
         disabled={disabled}
         className={selectClass}
       >
@@ -296,12 +305,29 @@ export default function ItineraryForm({
   const initial = view ?? itinerary
   const isView = Boolean(view)
   const isEdit = Boolean(itinerary)
-  const [destination, setDestination] = useState(initial?.destination ?? "")
-  const [numberOfDays, setNumberOfDays] = useState(initial ? String(initial.days) : "")
-  const [destinationType, setDestinationType] = useState(initial?.destinationType ?? "")
-  const [travelStyle, setTravelStyle] = useState(initial?.travelStyle ?? "")
-  const [budget, setBudget] = useState(initial?.budget ?? "")
-  const [startingLocation, setStartingLocation] = useState(initial?.startingLocation ?? "")
+  const {
+    control,
+    register,
+    setValue,
+    watch,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<ItineraryFormValues>({
+    defaultValues: {
+      destination: initial?.destination ?? "",
+      numberOfDays: initial ? String(initial.days) : "",
+      destinationType: initial?.destinationType ?? "",
+      travelStyle: initial?.travelStyle ?? "",
+      budget: initial?.budget ?? "",
+      startingLocation: initial?.startingLocation ?? "",
+    },
+  })
+  const destination = watch("destination")
+  const numberOfDays = watch("numberOfDays")
+  const destinationType = watch("destinationType")
+  const travelStyle = watch("travelStyle")
+  const budget = watch("budget")
+  const startingLocation = watch("startingLocation")
   const [loading, setLoading] = useState(false)
   const [result, setResult] = useState<string | null>(initial?.content ?? null)
   const [error, setError] = useState<string | null>(null)
@@ -437,19 +463,18 @@ export default function ItineraryForm({
   const addDay = () => {
     const nextDay = editableDays.length + 1
     setEditableDays((days) => [...days, { day: nextDay, title: "", morning: [], afternoon: [], evening: [] }])
-    setNumberOfDays(String(nextDay))
+    setValue("numberOfDays", String(nextDay), { shouldDirty: true })
   }
 
   const removeDay = (index: number) => {
     setEditableDays((days) => {
       const remaining = days.filter((_, dayIndex) => dayIndex !== index).map((day, dayIndex) => ({ ...day, day: dayIndex + 1 }))
-      setNumberOfDays(String(remaining.length))
+      setValue("numberOfDays", String(remaining.length), { shouldDirty: true })
       return remaining
     })
   }
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
+  const onSubmit = async (values: ItineraryFormValues) => {
     if (isView) return
     setError(null)
     setSavedMessage(null)
@@ -458,17 +483,17 @@ export default function ItineraryForm({
     try {
       if (isEdit && itineraryId) {
         const content = editableContent
-          ? JSON.stringify({ ...editableContent, destination, days: editableDays }, null, 2)
+          ? JSON.stringify({ ...editableContent, destination: values.destination, days: editableDays }, null, 2)
           : rawContentFallback
         await apiFetch(`/itineraries/${itineraryId}`, {
           method: "PUT",
           body: JSON.stringify({
-            destination,
-            numberOfDays: Number(numberOfDays),
-            destinationType,
-            travelStyle,
-            budget,
-            startingLocation,
+            destination: values.destination,
+            numberOfDays: Number(values.numberOfDays),
+            destinationType: values.destinationType,
+            travelStyle: values.travelStyle,
+            budget: values.budget,
+            startingLocation: values.startingLocation,
             content,
           }),
         })
@@ -481,12 +506,12 @@ export default function ItineraryForm({
       const data = await apiFetch("/itineraries/generate", {
         method: "POST",
         body: JSON.stringify({
-          destination,
-          numberOfDays: Number(numberOfDays),
-          destinationType,
-          travelStyle,
-          budget,
-          startingLocation,
+          destination: values.destination,
+          numberOfDays: Number(values.numberOfDays),
+          destinationType: values.destinationType,
+          travelStyle: values.travelStyle,
+          budget: values.budget,
+          startingLocation: values.startingLocation,
         }),
       })
 
@@ -519,32 +544,48 @@ export default function ItineraryForm({
                 ) : null}
               </div>
 
-              <form id="itinerary-edit-form" onSubmit={handleSubmit} className="mt-3">
+              <form id="itinerary-edit-form" onSubmit={handleSubmit(onSubmit)} className="mt-3">
                 <div className="row g-3">
                   <div className="col-12 col-md-6">
                     <label htmlFor="destination" className="form-label">Destination</label>
-                    <DestinationInput
-                      id="destination"
-                      value={destination}
-                      onChange={setDestination}
-                      onSelect={(s) => setDestination(s.display_name)}
-                      placeholder="Enter destination (e.g., Paris, France)"
-                      disabled={isView || isEdit}
-                      required
+                    <Controller
+                      name="destination"
+                      control={control}
+                      rules={{ required: "Destination is required" }}
+                      render={({ field }) => (
+                        <DestinationInput
+                          id="destination"
+                          value={field.value}
+                          onChange={field.onChange}
+                          onSelect={(suggestion) => field.onChange(suggestion.display_name)}
+                          placeholder="Enter destination (e.g., Paris, France)"
+                          disabled={isView || isEdit}
+                          required={false}
+                        />
+                      )}
                     />
+                    {errors.destination ? <div className="text-danger small mt-1">{errors.destination.message}</div> : null}
                   </div>
 
                   <div className="col-12 col-md-6">
                     <label htmlFor="startingLocation" className="form-label">Starting Location</label>
-                    <DestinationInput
-                      id="startingLocation"
-                      value={startingLocation}
-                      onChange={setStartingLocation}
-                      onSelect={(s) => setStartingLocation(s.display_name)}
-                      placeholder="City you are departing from"
-                      disabled={isView || isEdit}
-                      required
+                    <Controller
+                      name="startingLocation"
+                      control={control}
+                      rules={{ required: "Starting location is required" }}
+                      render={({ field }) => (
+                        <DestinationInput
+                          id="startingLocation"
+                          value={field.value}
+                          onChange={field.onChange}
+                          onSelect={(suggestion) => field.onChange(suggestion.display_name)}
+                          placeholder="City you are departing from"
+                          disabled={isView || isEdit}
+                          required={false}
+                        />
+                      )}
                     />
+                    {errors.startingLocation ? <div className="text-danger small mt-1">{errors.startingLocation.message}</div> : null}
                   </div>
 
                   <div className="col-6 col-md-3">
@@ -552,51 +593,76 @@ export default function ItineraryForm({
                     <input
                       type="number"
                       id="numberOfDays"
-                      value={numberOfDays}
-                      onChange={(e) => setNumberOfDays(e.target.value)}
                       placeholder="#"
-                      min={1}
-                      max={30}
-                      required
                       disabled={isView || isEdit}
                       className="form-control"
+                      {...register("numberOfDays", {
+                        required: "Number of days is required",
+                        min: { value: 1, message: "Minimum is 1 day" },
+                        max: { value: 30, message: "Maximum is 30 days" },
+                      })}
                     />
+                    {errors.numberOfDays ? <div className="text-danger small mt-1">{errors.numberOfDays.message}</div> : null}
                   </div>
 
                   <div className="col-6 col-md-3">
-                    <SelectField
-                      id="destinationType"
-                      label="Destination Type"
-                      value={destinationType}
-                      onChange={setDestinationType}
-                      options={DESTINATION_TYPES}
-                      placeholder="Select type"
-                      disabled={isView || isEdit}
+                    <Controller
+                      name="destinationType"
+                      control={control}
+                      rules={{ required: "Destination type is required" }}
+                      render={({ field }) => (
+                        <SelectField
+                          id="destinationType"
+                          label="Destination Type"
+                          value={field.value}
+                          onChange={field.onChange}
+                          options={DESTINATION_TYPES}
+                          placeholder="Select type"
+                          disabled={isView || isEdit}
+                        />
+                      )}
                     />
+                    {errors.destinationType ? <div className="text-danger small mt-1">{errors.destinationType.message}</div> : null}
                   </div>
 
                   <div className="col-6 col-md-3">
-                    <SelectField
-                      id="travelStyle"
-                      label="Travel Style"
-                      value={travelStyle}
-                      onChange={setTravelStyle}
-                      options={TRAVEL_STYLES}
-                      placeholder="Select style"
-                      disabled={isView || isEdit}
+                    <Controller
+                      name="travelStyle"
+                      control={control}
+                      rules={{ required: "Travel style is required" }}
+                      render={({ field }) => (
+                        <SelectField
+                          id="travelStyle"
+                          label="Travel Style"
+                          value={field.value}
+                          onChange={field.onChange}
+                          options={TRAVEL_STYLES}
+                          placeholder="Select style"
+                          disabled={isView || isEdit}
+                        />
+                      )}
                     />
+                    {errors.travelStyle ? <div className="text-danger small mt-1">{errors.travelStyle.message}</div> : null}
                   </div>
 
                   <div className="col-6 col-md-3">
-                    <SelectField
-                      id="budget"
-                      label="Budget"
-                      value={budget}
-                      onChange={setBudget}
-                      options={BUDGETS}
-                      placeholder="Select budget"
-                      disabled={isView || isEdit}
+                    <Controller
+                      name="budget"
+                      control={control}
+                      rules={{ required: "Budget is required" }}
+                      render={({ field }) => (
+                        <SelectField
+                          id="budget"
+                          label="Budget"
+                          value={field.value}
+                          onChange={field.onChange}
+                          options={BUDGETS}
+                          placeholder="Select budget"
+                          disabled={isView || isEdit}
+                        />
+                      )}
                     />
+                    {errors.budget ? <div className="text-danger small mt-1">{errors.budget.message}</div> : null}
                   </div>
 
                   {!isView && !isEdit ? (
