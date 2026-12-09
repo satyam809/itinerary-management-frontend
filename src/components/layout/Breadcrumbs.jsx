@@ -34,17 +34,24 @@ function BreadcrumbTrail() {
   }
 
   return (
-    <nav className="px-3 px-md-4 py-2 border-bottom bg-light" aria-label="Breadcrumb">
-      <ol className="breadcrumb mb-0 small">
+    <nav className="app-breadcrumb" aria-label="Breadcrumb">
+      <ol className="app-breadcrumb-list">
         {items.map((item, index) => {
           const current = index === items.length - 1
           return (
             <li
               key={item.label}
-              className={`breadcrumb-item${current ? " active" : ""}`}
+              className={`app-breadcrumb-item${current ? " active" : ""}`}
               aria-current={current ? "page" : undefined}
+              title={item.label}
             >
-              {item.href && !current ? <Link href={item.href}>{item.label}</Link> : item.label}
+              {item.href && !current ? (
+                <Link href={item.href} className="app-breadcrumb-link">
+                  {item.label}
+                </Link>
+              ) : (
+                <span className="app-breadcrumb-current">{item.label}</span>
+              )}
             </li>
           )
         })}
