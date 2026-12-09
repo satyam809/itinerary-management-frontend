@@ -49,6 +49,100 @@ body {
   background: rgba(0, 0, 0, 0.45);
 }
 
+.account-menu {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.account-menu-trigger {
+  display: inline-flex;
+  width: 2.75rem;
+  height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 0;
+  border: 1px solid #dee2e6;
+  border-radius: 50%;
+  background: #f8f9fa;
+  color: #212529;
+  cursor: pointer;
+}
+
+.account-menu-trigger:focus-visible,
+.account-menu-sign-out:focus-visible {
+  outline: 2px solid #0d6efd;
+  outline-offset: 2px;
+}
+
+.account-menu-avatar {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.account-menu-initials {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #e9ecef;
+  color: #343a40;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.account-menu-panel {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  right: 0;
+  z-index: 1050;
+  width: min(18rem, calc(100vw - 2rem));
+  overflow: hidden;
+  border: 1px solid #dee2e6;
+  border-radius: 0.75rem;
+  background: #fff;
+  box-shadow: 0 0.5rem 1.5rem rgba(0, 0, 0, 0.14);
+}
+
+.account-menu-details {
+  padding: 1rem;
+}
+
+.account-menu-name,
+.account-menu-email {
+  overflow: hidden;
+  margin: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-menu-name {
+  color: #212529;
+  font-weight: 600;
+}
+
+.account-menu-email {
+  margin-top: 0.25rem;
+  color: #6c757d;
+  font-size: 0.875rem;
+}
+
+.account-menu-sign-out {
+  width: 100%;
+  padding: 0.75rem 1rem;
+  border: 0;
+  border-top: 1px solid #dee2e6;
+  background: #fff;
+  color: #212529;
+  text-align: left;
+  cursor: pointer;
+}
+
+.account-menu-sign-out:hover {
+  background: #f8f9fa;
+}
+
 @media (max-width: 767.98px) {
   .sidebar {
     position: fixed;
