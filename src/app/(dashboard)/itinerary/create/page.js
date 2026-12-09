@@ -39,7 +39,6 @@ function CreateItinerary() {
 
   return (
     <main className="p-3 p-md-4">
-      <h1 className="h3 mb-4">{editMode ? "Edit Itinerary" : view ? "View Itinerary" : "Create Itinerary"}</h1>
       {loading ? <p className="text-muted">Loading...</p> : null}
       {missing ? (
         <div className="alert alert-warning" role="alert">
