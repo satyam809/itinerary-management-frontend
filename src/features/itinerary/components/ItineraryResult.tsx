@@ -81,6 +81,20 @@ function parseLines(items: unknown[]): string[] {
     .filter(Boolean)
 }
 
+function isRichTextContent(value: unknown): value is string {
+  return typeof value === "string" && /^\s*<(?:p|h[1-6]|ul|ol|blockquote)\b/i.test(value)
+}
+
+function RichTextPreview({ content }: { content: string }) {
+  return (
+    <div className="itin-rich-text" dir="auto">
+      <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeRaw]}>
+        {content}
+      </ReactMarkdown>
+    </div>
+  )
+}
+
 function parseItineraryJson(text: string): ItineraryJson | null {
   const trimmed = text.trim()
   const fenced = trimmed.match(/^```(?:json)?\s*([\s\S]*?)```$/i)
@@ -107,6 +121,15 @@ function PeriodColumn({
   tone: "morning" | "afternoon" | "evening"
   items: unknown[]
 }) {
+  if (items.length === 1 && isRichTextContent(items[0])) {
+    return (
+      <section className={`itin-period itin-period-${tone}`}>
+        <h4 className="itin-period-label">{label}</h4>
+        <RichTextPreview content={items[0]} />
+      </section>
+    )
+  }
+
   const activities = items.map(parseActivity).filter((item): item is Activity => Boolean(item))
   if (!activities.length) return null
 
@@ -116,10 +139,10 @@ function PeriodColumn({
       {activities.map((activity, index) => (
         <article className="itin-activity" key={`${activity.name}-${index}`}>
           <div className="itin-activity-head">
-            <h5 className="itin-activity-name">{activity.name}</h5>
-            {activity.duration ? <span className="itin-duration">{activity.duration}</span> : null}
+            <h5 className="itin-activity-name" dir="auto">{activity.name}</h5>
+            {activity.duration ? <span className="itin-duration" dir="auto">{activity.duration}</span> : null}
           </div>
-          {activity.description ? <p className="itin-activity-note">{activity.description}</p> : null}
+          {activity.description ? <p className="itin-activity-note" dir="auto">{activity.description}</p> : null}
         </article>
       ))}
     </section>
@@ -128,12 +151,22 @@ function PeriodColumn({
 
 function PillList({ label, items }: { label: string; items: string[] }) {
   if (!items.length) return null
+
+  if (items.length === 1 && isRichTextContent(items[0])) {
+    return (
+      <div>
+        <h4>{label}</h4>
+        <RichTextPreview content={items[0]} />
+      </div>
+    )
+  }
+
   return (
     <div>
       <h4>{label}</h4>
       <ul className="itin-pills">
         {items.map((item, index) => (
-          <li key={`${item}-${index}`}>{item}</li>
+          <li key={`${item}-${index}`} dir="auto">{item}</li>
         ))}
       </ul>
     </div>
@@ -163,12 +196,12 @@ function StructuredItinerary({ data, meta }: { data: ItineraryJson; meta: Itiner
     <div className="itin">
       <header className="itin-hero">
         <p className="itin-kicker">Generated itinerary</p>
-        <h2>{destination}</h2>
-        {data.summary ? <p className="itin-summary">{data.summary}</p> : null}
+        <h2 dir="auto">{destination}</h2>
+        {data.summary ? <p className="itin-summary" dir="auto">{data.summary}</p> : null}
         {chips.length ? (
           <div className="itin-meta">
             {chips.map((chip, index) => (
-              <span className="itin-chip" key={`${chip}-${index}`}>
+              <span className="itin-chip" key={`${chip}-${index}`} dir="auto">
                 {chip}
               </span>
             ))}
@@ -193,14 +226,19 @@ function StructuredItinerary({ data, meta }: { data: ItineraryJson; meta: Itiner
 
       {data.days.map((day, index) => {
         const places = parseLines(asList(day.places))
-        const food = parseLines(asList(day.foodSuggestions))
-        const dayTips = parseLines(asList(day.travelTips))
+        const foodItems = asList(day.foodSuggestions)
+        const travelTipItems = asList(day.travelTips)
+        const food = parseLines(foodItems)
+        const dayTips = parseLines(travelTipItems)
+        const richTravelTips = travelTipItems.length === 1 && isRichTextContent(travelTipItems[0])
+          ? travelTipItems[0]
+          : null
 
         return (
           <article className="itin-day" id={`itin-day-${index}`} key={`${day.day ?? index}-${day.title ?? index}`}>
             <header className="itin-day-head">
               <span className="itin-day-index">Day {day.day ?? index + 1}</span>
-              {day.title ? <h3>{day.title}</h3> : null}
+              {day.title ? <h3 dir="auto">{day.title}</h3> : null}
             </header>
             <div className="itin-periods">
               <PeriodColumn label="Morning" tone="morning" items={asList(day.morning)} />
@@ -214,11 +252,15 @@ function StructuredItinerary({ data, meta }: { data: ItineraryJson; meta: Itiner
                 {dayTips.length ? (
                   <div>
                     <h4>Tips</h4>
-                    <ul className="itin-note-list">
-                      {dayTips.map((tip, tipIndex) => (
-                        <li key={tipIndex}>{tip}</li>
-                      ))}
-                    </ul>
+                    {richTravelTips ? (
+                      <RichTextPreview content={richTravelTips} />
+                    ) : (
+                      <ul className="itin-note-list">
+                        {dayTips.map((tip, tipIndex) => (
+                          <li key={tipIndex} dir="auto">{tip}</li>
+                        ))}
+                      </ul>
+                    )}
                   </div>
                 ) : null}
               </div>
@@ -232,7 +274,7 @@ function StructuredItinerary({ data, meta }: { data: ItineraryJson; meta: Itiner
           {budget?.level || budget?.notes ? (
             <section className="itin-panel">
               <h3>Estimated budget{budget.level ? `: ${budget.level}` : ""}</h3>
-              {budget.notes ? <p>{budget.notes}</p> : null}
+              {budget.notes ? <p dir="auto">{budget.notes}</p> : null}
             </section>
           ) : null}
           {tips.length ? (
@@ -240,7 +282,7 @@ function StructuredItinerary({ data, meta }: { data: ItineraryJson; meta: Itiner
               <h3>General tips</h3>
               <ul className="itin-note-list">
                 {tips.map((tip, index) => (
-                  <li key={index}>{tip}</li>
+                  <li key={index} dir="auto">{tip}</li>
                 ))}
               </ul>
             </section>
@@ -349,7 +391,7 @@ export default function ItineraryResult({
               {images[i] ? (
                 <img src={images[i] ?? undefined} alt="" className="img-fluid rounded mb-2" />
               ) : null}
-              <div className="markdown-container">
+              <div className="markdown-container" dir="auto">
                 <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeRaw]}>
                   {b.markdown}
                 </ReactMarkdown>
@@ -362,7 +404,7 @@ export default function ItineraryResult({
   }
 
   return (
-    <div className="markdown-container">
+    <div className="markdown-container" dir="auto">
       <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeRaw]}>
         {result}
       </ReactMarkdown>

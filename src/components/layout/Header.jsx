@@ -23,19 +23,20 @@ function MenuIcon() {
 
 export default function Header({ menuOpen = false, onMenuClick }) {
   return (
-    <header className="border-bottom bg-white px-3 px-md-4 py-2 py-md-3 d-flex align-items-center gap-2 gap-md-3">
+    <header className="app-header d-flex align-items-center justify-content-between">
       <button
         type="button"
-        className="btn btn-outline-secondary d-md-none d-inline-flex align-items-center justify-content-center"
-        aria-label="Open menu"
+        className="app-header-menu-button d-md-none"
+        aria-label={menuOpen ? "Close menu" : "Open menu"}
         aria-expanded={menuOpen}
         aria-controls="app-sidebar"
         onClick={onMenuClick}
       >
         <MenuIcon />
       </button>
-      <h1 className="h5 mb-0 text-truncate flex-grow-1">Itinerary System</h1>
-      <SignOutButton />
+      <div className="app-header-actions">
+        <SignOutButton />
+      </div>
     </header>
   )
 }

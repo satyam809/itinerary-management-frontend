@@ -12,6 +12,7 @@ function CreateItinerary() {
   const requestedView = Number.isInteger(id) && id > 0
   const mode = params.get("mode") === "edit" ? "edit" : requestedView ? "view" : "create"
   const [view, setView] = useState(null)
+  const [canEdit, setCanEdit] = useState(false)
   const [missing, setMissing] = useState(false)
   const [loading, setLoading] = useState(requestedView)
 
@@ -19,6 +20,7 @@ function CreateItinerary() {
     if (!requestedView) return
     apiFetch(`/itineraries/${id}`)
       .then((itinerary) => {
+        setCanEdit(itinerary.accessRole === "owner" || itinerary.accessRole === "edit")
         setView({
           destination: itinerary.destination,
           days: itinerary.days,
@@ -33,16 +35,23 @@ function CreateItinerary() {
       .finally(() => setLoading(false))
   }, [id, requestedView])
 
+  const editMode = mode === "edit" && canEdit
+
   return (
     <main className="p-3 p-md-4">
-      <h1 className="h3 mb-4">{mode === "edit" ? "Edit Itinerary" : view ? "View Itinerary" : "Create Itinerary"}</h1>
       {loading ? <p className="text-muted">Loading...</p> : null}
       {missing ? (
         <div className="alert alert-warning" role="alert">
           Itinerary not found.
         </div>
       ) : null}
-      {!loading ? <ItineraryForm view={mode === "view" ? view : null} itinerary={mode === "edit" ? view : null} itineraryId={mode === "edit" ? id : null} /> : null}
+      {!loading && !missing ? (
+        <ItineraryForm
+          view={view && !editMode ? view : null}
+          itinerary={editMode ? view : null}
+          itineraryId={editMode ? id : null}
+        />
+      ) : null}
     </main>
   )
 }
