@@ -42,7 +42,7 @@ export default function DashboardShell({ children }) {
       ) : null}
       <Sidebar open={open} onClose={() => setOpen(false)} />
       <div className="d-flex flex-column flex-grow-1 min-w-0">
-        <Header menuOpen={open} onMenuClick={() => setOpen(true)} />
+        <Header menuOpen={open} onMenuClick={() => setOpen((current) => !current)} />
         <div className="flex-grow-1 overflow-auto">{children}</div>
       </div>
     </div>

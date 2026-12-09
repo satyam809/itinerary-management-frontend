@@ -76,6 +76,45 @@ body {
   background: rgba(0, 0, 0, 0.45);
 }
 
+.app-header {
+  position: relative;
+  z-index: 1020;
+  min-height: 4.5rem;
+  padding: 0.75rem 1.5rem;
+  border-bottom: 1px solid #e9ecef;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 1px 0 rgba(33, 37, 41, 0.02);
+}
+
+.app-header-actions {
+  margin-left: auto;
+}
+
+.app-header-menu-button {
+  display: inline-flex;
+  width: 2.75rem;
+  height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #dee2e6;
+  border-radius: 0.75rem;
+  background: #fff;
+  color: #495057;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.app-header-menu-button:hover {
+  border-color: #adb5bd;
+  background: #f8f9fa;
+  color: #212529;
+}
+
+.app-header-menu-button:focus-visible {
+  outline: 2px solid #0d6efd;
+  outline-offset: 2px;
+}
+
 .account-menu {
   position: relative;
   flex: 0 0 auto;
@@ -171,6 +210,11 @@ body {
 }
 
 @media (max-width: 767.98px) {
+  .app-header {
+    min-height: 4rem;
+    padding: 0.625rem 0.75rem;
+  }
+
   .sidebar {
     position: fixed;
     top: 0;
