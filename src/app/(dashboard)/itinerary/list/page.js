@@ -135,7 +135,7 @@ export default function ListItineraryPage() {
   }, [])
 
   return (
-    <main className="p-3 p-md-4">
+    <main className="itinerary-page p-3 p-md-4">
       <div className="itinerary-page-heading">
         <div>
           <p className="itinerary-page-kicker">Your trips</p>
