@@ -236,6 +236,7 @@ export default function ListItineraryPage() {
           <table className="table table-striped table-hover align-middle mb-0">
             <thead>
               <tr>
+                <th scope="col">#</th>
                 <th scope="col">Destination</th>
                 <th scope="col">Days</th>
                 <th scope="col">Destination Type</th>
@@ -243,15 +244,17 @@ export default function ListItineraryPage() {
                 <th scope="col">Budget</th>
                 <th scope="col">Starting Location</th>
                 <th scope="col">Created</th>
+                <th scope="col">Created By</th>
                 <th scope="col" className="text-end">
                   Action
                 </th>
               </tr>
             </thead>
             <tbody>
-              {itineraries.map((itinerary) => (
+              {itineraries.map((itinerary, index) => (
                 <Fragment key={itinerary.id}>
                 <tr>
+                  <td>{index + 1}</td>
                   <td>{itinerary.destination}</td>
                   <td>
                     {itinerary.days} {itinerary.days === 1 ? "day" : "days"}
@@ -263,6 +266,12 @@ export default function ListItineraryPage() {
                     {itinerary.startingLocation}
                   </td>
                   <td>{formatDate(itinerary.createdAt)}</td>
+                  <td>
+                    <span>{itinerary.createdBy?.name || itinerary.createdBy?.email || "Unknown user"}</span>
+                    {itinerary.createdBy?.name && itinerary.createdBy?.email ? (
+                      <small className="d-block text-muted">{itinerary.createdBy.email}</small>
+                    ) : null}
+                  </td>
                   <td className="text-end">
                     <div className="d-inline-flex gap-2">
                       {itinerary.accessRole === "owner" || itinerary.accessRole === "edit" ? (
@@ -311,7 +320,7 @@ export default function ListItineraryPage() {
                         </>
                       ) : (
                         <span className="badge text-bg-light align-self-center">
-                          Shared · {itinerary.accessRole === "edit" ? "Can edit" : "View only"}
+                          {itinerary.accessRole === "edit" ? "Shared · Can edit" : "View only"}
                         </span>
                       )}
                     </div>
@@ -319,7 +328,7 @@ export default function ListItineraryPage() {
                 </tr>
                 {sharingId === itinerary.id ? (
                   <tr>
-                    <td colSpan={8}>
+                    <td colSpan={10}>
                       <section className="p-3 border rounded" aria-label={`Sharing settings for ${itinerary.destination}`}>
                         <h2 className="h6">Share “{itinerary.destination}”</h2>
                         <p className="text-muted small mb-3">Recipients must already have an account. Share by their account email.</p>
