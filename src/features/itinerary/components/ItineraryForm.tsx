@@ -322,7 +322,7 @@ export default function ItineraryForm({
     const pdf = new jsPDF({ unit: "mm", format: "a4" })
     const pageWidth = pdf.internal.pageSize.getWidth()
     const pageHeight = pdf.internal.pageSize.getHeight()
-    const margin = 10
+    const margin = 8
     const contentWidth = pageWidth - margin * 2
     const contentHeight = pageHeight - margin * 2
     const fileName = (destination || "itinerary").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "itinerary"
@@ -365,9 +365,31 @@ export default function ItineraryForm({
       const lastContent = exportClone.querySelector<HTMLElement>(
         ".itin, .markdown-container, .itin-empty",
       )
-      const contentBottom = lastContent
+      const layoutBottom = lastContent
         ? Math.min(canvas.height, Math.ceil((lastContent.getBoundingClientRect().bottom - rootTop) * pixelsPerCssPixel))
         : canvas.height
+      const sampledCanvas = document.createElement("canvas")
+      sampledCanvas.width = 256
+      sampledCanvas.height = Math.max(1, Math.ceil(canvas.height * sampledCanvas.width / canvas.width))
+      const sampledContext = sampledCanvas.getContext("2d", { willReadFrequently: true })
+      if (!sampledContext) throw new Error("Unable to inspect the itinerary PDF pages.")
+      sampledContext.drawImage(canvas, 0, 0, sampledCanvas.width, sampledCanvas.height)
+      const sampledPixels = sampledContext.getImageData(0, 0, sampledCanvas.width, sampledCanvas.height).data
+      let lastVisibleRow = -1
+      for (let y = sampledCanvas.height - 1; y >= 0 && lastVisibleRow === -1; y -= 1) {
+        const rowStart = y * sampledCanvas.width * 4
+        for (let x = 0; x < sampledCanvas.width; x += 1) {
+          const pixel = rowStart + x * 4
+          if (sampledPixels[pixel] < 248 || sampledPixels[pixel + 1] < 248 || sampledPixels[pixel + 2] < 248) {
+            lastVisibleRow = y
+            break
+          }
+        }
+      }
+      const visibleContentBottom = lastVisibleRow === -1
+        ? 0
+        : Math.ceil((lastVisibleRow + 2) * canvas.height / sampledCanvas.height)
+      const contentBottom = Math.min(layoutBottom, visibleContentBottom || layoutBottom)
       const pagePixelHeight = canvas.width * contentHeight / contentWidth
       const sectionEnds = Array.from(
         exportClone.querySelectorAll<HTMLElement>(".itin-hero, .itin-day-nav, .itin-day, .itin-panels"),
@@ -383,7 +405,7 @@ export default function ItineraryForm({
         const safePageEnd = sectionEnds
           .filter((end) => end > sourceY && end <= maxPageEnd)
           .at(-1)
-        const minUsefulPageEnd = maxPageEnd - pagePixelHeight * 0.05
+        const minUsefulPageEnd = maxPageEnd - pagePixelHeight * 0.02
         const pageEnd = safePageEnd && safePageEnd >= minUsefulPageEnd ? safePageEnd : maxPageEnd
         const sliceHeight = Math.ceil(pageEnd - sourceY)
         const pageCanvas = document.createElement("canvas")

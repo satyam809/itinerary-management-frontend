@@ -171,12 +171,27 @@ body {
 
 .itinerary-pdf-export,
 .itinerary-pdf-export .itin,
+.itinerary-pdf-export .itin-hero,
+.itinerary-pdf-export .itin-day-nav,
 .itinerary-pdf-export .itin-day,
 .itinerary-pdf-export .itin-periods,
 .itinerary-pdf-export .itin-extra,
-.itinerary-pdf-export .itin-panels {
+.itinerary-pdf-export .itin-panels,
+.itinerary-pdf-export .itin-period,
+.itinerary-pdf-export .itin-panel {
+  box-sizing: border-box;
   height: auto !important;
   min-height: 0 !important;
+}
+
+.itinerary-pdf-export *,
+.itinerary-pdf-export *::before,
+.itinerary-pdf-export *::after {
+  box-sizing: border-box;
+}
+
+.itinerary-pdf-export {
+  padding: 0 !important;
 }
 
 .itinerary-pdf-export .itin-periods,
@@ -187,11 +202,66 @@ body {
   page-break-inside: auto;
 }
 
-.itinerary-pdf-export .itin-period,
-.itinerary-pdf-export .itin-activity,
-.itinerary-pdf-export .itin-panel {
+.itinerary-pdf-export .itin-duration,
+.itinerary-pdf-export .itin-chip {
   break-inside: avoid;
   page-break-inside: avoid;
+}
+
+.itinerary-pdf-export .itin-hero {
+  padding: 1rem;
+}
+
+.itinerary-pdf-export .itin-meta {
+  gap: 0.3rem;
+  margin-top: 0.6rem;
+}
+
+.itinerary-pdf-export .itin-day {
+  margin-top: 0.55rem;
+  padding: 0.75rem;
+}
+
+.itinerary-pdf-export .itin-day-head {
+  align-items: center;
+  gap: 0.55rem;
+  margin-bottom: 0.6rem;
+}
+
+.itinerary-pdf-export .itin-periods,
+.itinerary-pdf-export .itin-extra,
+.itinerary-pdf-export .itin-panels {
+  align-items: start;
+  gap: 0.5rem;
+}
+
+.itinerary-pdf-export .itin-period {
+  align-self: start;
+  padding: 0.65rem;
+}
+
+.itinerary-pdf-export .itin-extra,
+.itinerary-pdf-export .itin-panels {
+  margin-top: 0.6rem;
+}
+
+.itinerary-pdf-export .itin-activity-head {
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.itinerary-pdf-export .itin-activity-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.itinerary-pdf-export .itin-duration {
+  flex: 0 1 auto;
+}
+
+.itinerary-pdf-export .itin-panel {
+  align-self: start;
+  padding: 0.75rem;
 }
 
 .itinerary-pdf-export h1,
@@ -204,6 +274,12 @@ body {
 }
 
 body > .itinerary-pdf-export:last-child {
+  margin-bottom: 0;
+  padding-bottom: 0;
+}
+
+.itinerary-pdf-export .itin > :last-child,
+.itinerary-pdf-export .markdown-container > :last-child {
   margin-bottom: 0;
   padding-bottom: 0;
 }
