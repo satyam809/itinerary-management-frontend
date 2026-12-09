@@ -747,6 +747,42 @@ body > .itinerary-pdf-export:last-child {
   white-space: nowrap;
 }
 
+.itinerary-sort-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.itinerary-sort-button.active {
+  color: #0d6efd;
+}
+
+.itinerary-sort-button:focus-visible {
+  border-radius: 0.25rem;
+  outline: 2px solid #0d6efd;
+  outline-offset: 2px;
+}
+
+.itinerary-sort-indicator {
+  color: #adb5bd;
+  font-size: 0.62rem;
+  line-height: 1;
+}
+
+.itinerary-sort-button.active .itinerary-sort-indicator {
+  color: #0d6efd;
+}
+
 .itinerary-table tbody td {
   height: 72px;
   padding: 0.8rem;
@@ -1052,6 +1088,61 @@ body > .itinerary-pdf-export:last-child {
   width: 90px;
 }
 
+.itinerary-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.85rem 0.25rem 0;
+  color: #6c757d;
+  font-size: 0.82rem;
+}
+
+.itinerary-pagination-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.itinerary-pagination-controls label {
+  font-weight: 600;
+}
+
+.itinerary-pagination-controls .form-select {
+  width: 68px;
+}
+
+.itinerary-page-button {
+  display: inline-flex;
+  width: 2.1rem;
+  height: 2.1rem;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid #dfe4ea;
+  border-radius: 0.55rem;
+  background: #fff;
+  color: #495057;
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
+.itinerary-page-button:hover:not(:disabled) {
+  border-color: #0d6efd;
+  color: #0d6efd;
+}
+
+.itinerary-page-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.itinerary-page-position {
+  min-width: 72px;
+  text-align: center;
+  white-space: nowrap;
+}
+
 @media (max-width: 767.98px) {
   .itinerary-page-heading {
     align-items: center;
@@ -1075,5 +1166,15 @@ body > .itinerary-pdf-export:last-child {
 
   .itinerary-collaborators li {
     align-items: flex-start;
+  }
+
+  .itinerary-pagination {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .itinerary-pagination-controls {
+    width: 100%;
+    flex-wrap: wrap;
   }
 }

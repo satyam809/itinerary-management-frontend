@@ -56,8 +56,28 @@ function AccessBadge({ role }) {
   )
 }
 
+function SortButton({ field, children, sortBy, sortDirection, onSort }) {
+  const active = sortBy === field
+  return (
+    <button
+      type="button"
+      className={`itinerary-sort-button ${active ? "active" : ""}`}
+      onClick={() => onSort(field)}
+      aria-label={`Sort by ${children}${active ? `, currently ${sortDirection === "asc" ? "ascending" : "descending"}` : ""}`}
+    >
+      <span>{children}</span>
+      <span className="itinerary-sort-indicator" aria-hidden="true">
+        {active ? (sortDirection === "asc" ? "▲" : "▼") : "↕"}
+      </span>
+    </button>
+  )
+}
+
 export default function ItineraryTable({
   itineraries,
+  sortBy,
+  sortDirection,
+  onSort,
   deletingId,
   sharingId,
   sharesByItinerary,
@@ -82,14 +102,14 @@ export default function ItineraryTable({
           <thead>
             <tr>
               <th scope="col" className="itinerary-number-column">#</th>
-              <th scope="col">Destination</th>
-              <th scope="col">Duration</th>
-              <th scope="col">Type</th>
-              <th scope="col">Travel style</th>
-              <th scope="col">Budget</th>
-              <th scope="col">Starting location</th>
-              <th scope="col">Created</th>
-              <th scope="col">Created by</th>
+              <th scope="col"><SortButton field="destination" sortBy={sortBy} sortDirection={sortDirection} onSort={onSort}>Destination</SortButton></th>
+              <th scope="col"><SortButton field="days" sortBy={sortBy} sortDirection={sortDirection} onSort={onSort}>Duration</SortButton></th>
+              <th scope="col"><SortButton field="destinationType" sortBy={sortBy} sortDirection={sortDirection} onSort={onSort}>Type</SortButton></th>
+              <th scope="col"><SortButton field="travelStyle" sortBy={sortBy} sortDirection={sortDirection} onSort={onSort}>Travel style</SortButton></th>
+              <th scope="col"><SortButton field="budget" sortBy={sortBy} sortDirection={sortDirection} onSort={onSort}>Budget</SortButton></th>
+              <th scope="col"><SortButton field="startingLocation" sortBy={sortBy} sortDirection={sortDirection} onSort={onSort}>Starting location</SortButton></th>
+              <th scope="col"><SortButton field="createdAt" sortBy={sortBy} sortDirection={sortDirection} onSort={onSort}>Created</SortButton></th>
+              <th scope="col"><SortButton field="createdBy" sortBy={sortBy} sortDirection={sortDirection} onSort={onSort}>Created by</SortButton></th>
               <th scope="col" className="text-end itinerary-actions-column">Actions</th>
             </tr>
           </thead>
