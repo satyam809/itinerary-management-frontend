@@ -25,8 +25,6 @@ function BreadcrumbTrail() {
       { label: "Itineraries", href: "/itinerary/list" },
       { label },
     ]
-  } else if (pathname === "/settings") {
-    items = [{ label: "Dashboard", href: "/dashboard" }, { label: "Settings" }]
   } else if (pathname === "/users") {
     items = [{ label: "Dashboard", href: "/dashboard" }, { label: "Users" }]
   } else {
