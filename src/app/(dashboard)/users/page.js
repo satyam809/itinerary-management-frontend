@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/features/auth/components/AuthProvider";
-import { listUsers, updateUserStatus } from "@/features/users/services/users";
+import { useUpdateUserStatus, useUsers } from "@/features/users/hooks/useUsers";
 import { useToast } from "@/components/common/ToastProvider";
 import { useConfirmation } from "@/components/common/ConfirmationProvider";
 import { useDebounce } from "@/hooks/useDebounce";
@@ -15,61 +15,42 @@ export default function UsersPage() {
   const { showToast } = useToast();
   const { confirm } = useConfirmation();
   const router = useRouter();
-  const [users, setUsers] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState(null);
-  const [actionError, setActionError] = useState(null);
-  const [updatingId, setUpdatingId] = useState(null);
-  const [reloadKey, setReloadKey] = useState(0);
   const [search, setSearch] = useState("");
-  const searchRef = useRef("");
   const debouncedSearch = useDebounce(search, 300);
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
-  const [total, setTotal] = useState(0);
-  const [totalPages, setTotalPages] = useState(1);
   const [sortBy, setSortBy] = useState("createdAt");
   const [sortDirection, setSortDirection] = useState("desc");
+  const usersQuery = useUsers(
+    { page, limit, sortBy, sortDirection, search: debouncedSearch },
+    { enabled: !isAuthLoading && user?.role === "super_admin" },
+  );
+  const statusMutation = useUpdateUserStatus();
+  const users = Array.isArray(usersQuery.data?.items) ? usersQuery.data.items : [];
+  const currentPage = Math.max(1, Number(usersQuery.data?.page) || page);
+  const total = Number(usersQuery.data?.total) || 0;
+  const totalPages = Math.max(1, Number(usersQuery.data?.totalPages) || 1);
+  const loading = usersQuery.isLoading;
+  const loadError = usersQuery.error instanceof Error
+    ? usersQuery.error.message
+    : usersQuery.error ? "Could not load users" : null;
+  const actionError = statusMutation.error instanceof Error
+    ? statusMutation.error.message
+    : statusMutation.error ? "Could not update account status" : null;
+  const updatingId = statusMutation.isPending ? statusMutation.variables?.id : null;
 
   useEffect(() => {
     if (isAuthLoading) return;
     if (user?.role !== "super_admin") {
       router.replace("/dashboard");
-      return;
     }
-
-    let active = true;
-    listUsers({ page, limit, sortBy, sortDirection, search: debouncedSearch })
-      .then((data) => {
-        if (!active || searchRef.current !== debouncedSearch) return;
-        setUsers(Array.isArray(data?.items) ? data.items : []);
-        setTotal(Number(data?.total) || 0);
-        setTotalPages(Math.max(1, Number(data?.totalPages) || 1));
-        setPage(Math.max(1, Number(data?.page) || 1));
-      })
-      .catch((err) => {
-        if (active && searchRef.current === debouncedSearch) {
-          setLoadError(err instanceof Error ? err.message : "Could not load users");
-        }
-      })
-      .finally(() => {
-        if (active && searchRef.current === debouncedSearch) setLoading(false);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [debouncedSearch, isAuthLoading, limit, page, reloadKey, router, sortBy, sortDirection, user?.role]);
+  }, [isAuthLoading, router, user?.role]);
 
   function handleRetry() {
-    setLoading(true);
-    setLoadError(null);
-    setReloadKey((current) => current + 1);
+    usersQuery.refetch();
   }
 
   function handleSort(field) {
-    setLoading(true);
-    setLoadError(null);
     if (sortBy === field) {
       setSortDirection((current) => (current === "asc" ? "desc" : "asc"));
     } else {
@@ -80,24 +61,17 @@ export default function UsersPage() {
   }
 
   function handleSearchChange(event) {
-    searchRef.current = event.target.value;
     setSearch(event.target.value);
     setPage(1);
-    setLoading(true);
-    setLoadError(null);
   }
 
   function handlePageChange(nextPage) {
     setPage(Math.min(totalPages, Math.max(1, nextPage)));
-    setLoading(true);
-    setLoadError(null);
   }
 
   function handlePageSizeChange(nextLimit) {
     setLimit(nextLimit);
     setPage(1);
-    setLoading(true);
-    setLoadError(null);
   }
 
   async function handleStatusChange(account) {
@@ -113,20 +87,11 @@ export default function UsersPage() {
     })
     if (!confirmed) return
 
-    setUpdatingId(account.id);
-    setActionError(null);
-
-    try {
-      const updatedUser = await updateUserStatus(account.id, isActive);
-      setUsers((current) =>
-        current.map((item) => (item.id === updatedUser.id ? updatedUser : item)),
-      );
-      showToast(`${accountName}'s account was ${isActive ? "re-enabled" : "disabled"}.`);
-    } catch (err) {
-      setActionError(err instanceof Error ? err.message : "Could not update account status");
-    } finally {
-      setUpdatingId(null);
-    }
+    statusMutation.reset();
+    statusMutation.mutate(
+      { id: account.id, isActive },
+      { onSuccess: () => showToast(`${accountName}'s account was ${isActive ? "re-enabled" : "disabled"}.`) },
+    );
   }
 
   if (isAuthLoading || user?.role !== "super_admin") {
@@ -204,7 +169,7 @@ export default function UsersPage() {
                 {users.map((account, index) => (
                   <tr key={account.id}>
                     <td className="itinerary-number-column">
-                      <span className="itinerary-row-number">{(page - 1) * limit + index + 1}</span>
+                      <span className="itinerary-row-number">{(currentPage - 1) * limit + index + 1}</span>
                     </td>
                     <td>
                       <div className="itinerary-user">
@@ -247,7 +212,7 @@ export default function UsersPage() {
       {!loading && !loadError && total > 0 ? (
         <TablePagination
           idPrefix="users"
-          page={page}
+          page={currentPage}
           limit={limit}
           total={total}
           totalPages={totalPages}

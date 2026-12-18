@@ -8,8 +8,8 @@ import DestinationInput from "./DestinationInput"
 import ItineraryResult from "./ItineraryResult"
 import { BUDGETS, DESTINATION_TYPES, TRAVEL_STYLES } from "@/features/itinerary/options"
 import { exportItineraryPdf } from "@/features/itinerary/utils/exportItineraryPdf"
-import { apiFetch } from "@/services/api"
 import { useToast } from "@/components/common/ToastProvider"
+import { useGenerateItinerary, useSaveItinerary } from "@/features/itinerary/hooks/useItineraries"
 
 export type ViewItinerary = {
   destination: string
@@ -328,10 +328,12 @@ export default function ItineraryForm({
   const travelStyle = watch("travelStyle")
   const budget = watch("budget")
   const startingLocation = watch("startingLocation")
-  const [loading, setLoading] = useState(false)
   const [result, setResult] = useState<string | null>(initial?.content ?? null)
   const [error, setError] = useState<string | null>(null)
   const { showToast } = useToast()
+  const saveMutation = useSaveItinerary()
+  const generateMutation = useGenerateItinerary()
+  const loading = saveMutation.isPending || generateMutation.isPending
   const editableContent = useState(() => parseEditableContent(initial?.content))[0]
   const [editableDays, setEditableDays] = useState<EditableDay[]>(() => editableContent?.days ?? [])
   const [rawContentFallback, setRawContentFallback] = useState(initial?.content ?? "")
@@ -374,24 +376,21 @@ export default function ItineraryForm({
   const onSubmit = async (values: ItineraryFormValues) => {
     if (isView) return
     setError(null)
-    setLoading(true)
 
     try {
       if (isEdit && itineraryId) {
         const content = editableContent
           ? JSON.stringify({ ...editableContent, destination: values.destination, days: editableDays }, null, 2)
           : rawContentFallback
-        await apiFetch(`/itineraries/${itineraryId}`, {
-          method: "PUT",
-          body: JSON.stringify({
-            destination: values.destination,
-            numberOfDays: Number(values.numberOfDays),
-            destinationType: values.destinationType,
-            travelStyle: values.travelStyle,
-            budget: values.budget,
-            startingLocation: values.startingLocation,
-            content,
-          }),
+        await saveMutation.mutateAsync({
+          id: itineraryId,
+          destination: values.destination,
+          numberOfDays: Number(values.numberOfDays),
+          destinationType: values.destinationType,
+          travelStyle: values.travelStyle,
+          budget: values.budget,
+          startingLocation: values.startingLocation,
+          content,
         })
         setResult(content)
         showToast("Itinerary updated successfully.")
@@ -399,24 +398,19 @@ export default function ItineraryForm({
       }
 
       setResult(null)
-      const data = await apiFetch("/itineraries/generate", {
-        method: "POST",
-        body: JSON.stringify({
-          destination: values.destination,
-          numberOfDays: Number(values.numberOfDays),
-          destinationType: values.destinationType,
-          travelStyle: values.travelStyle,
-          budget: values.budget,
-          startingLocation: values.startingLocation,
-        }),
+      const data = await generateMutation.mutateAsync({
+        destination: values.destination,
+        numberOfDays: Number(values.numberOfDays),
+        destinationType: values.destinationType,
+        travelStyle: values.travelStyle,
+        budget: values.budget,
+        startingLocation: values.startingLocation,
       })
 
       setResult(data.text ?? JSON.stringify(data.raw ?? data))
       showToast("Itinerary generated successfully.")
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : String(err))
-    } finally {
-      setLoading(false)
     }
   }
 

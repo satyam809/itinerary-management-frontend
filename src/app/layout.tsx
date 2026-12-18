@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import "bootstrap/dist/css/bootstrap.min.css";
 import AuthProvider from "@/features/auth/components/AuthProvider";
+import QueryProvider from "@/app/QueryProvider";
 import ToastProvider from "@/components/common/ToastProvider";
 import ConfirmationProvider from "@/components/common/ConfirmationProvider";
 
@@ -31,11 +32,13 @@ export default function RootLayout({
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
-        <ConfirmationProvider>
-          <ToastProvider>
-            <AuthProvider>{children}</AuthProvider>
-          </ToastProvider>
-        </ConfirmationProvider>
+        <QueryProvider>
+          <ConfirmationProvider>
+            <ToastProvider>
+              <AuthProvider>{children}</AuthProvider>
+            </ToastProvider>
+          </ConfirmationProvider>
+        </QueryProvider>
       </body>
     </html>
   );

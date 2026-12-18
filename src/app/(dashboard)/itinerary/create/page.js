@@ -1,9 +1,9 @@
 "use client"
 
 import { useSearchParams } from "next/navigation"
-import { Suspense, useEffect, useState } from "react"
+import { Suspense } from "react"
 import ItineraryForm from "@/features/itinerary/components/ItineraryForm"
-import { apiFetch } from "@/services/api"
+import { useItinerary } from "@/features/itinerary/hooks/useItineraries"
 
 function CreateItinerary() {
   const params = useSearchParams()
@@ -11,29 +11,20 @@ function CreateItinerary() {
   const id = rawId ? Number(rawId) : NaN
   const requestedView = Number.isInteger(id) && id > 0
   const mode = params.get("mode") === "edit" ? "edit" : requestedView ? "view" : "create"
-  const [view, setView] = useState(null)
-  const [canEdit, setCanEdit] = useState(false)
-  const [missing, setMissing] = useState(false)
-  const [loading, setLoading] = useState(requestedView)
-
-  useEffect(() => {
-    if (!requestedView) return
-    apiFetch(`/itineraries/${id}`)
-      .then((itinerary) => {
-        setCanEdit(itinerary.accessRole === "owner" || itinerary.accessRole === "edit")
-        setView({
-          destination: itinerary.destination,
-          days: itinerary.days,
-          destinationType: itinerary.destinationType,
-          travelStyle: itinerary.travelStyle,
-          budget: itinerary.budget,
-          startingLocation: itinerary.startingLocation,
-          content: itinerary.content,
-        })
-      })
-      .catch(() => setMissing(true))
-      .finally(() => setLoading(false))
-  }, [id, requestedView])
+  const itineraryQuery = useItinerary(id, { enabled: requestedView })
+  const data = itineraryQuery.data
+  const canEdit = data?.accessRole === "owner" || data?.accessRole === "edit"
+  const view = data ? {
+    destination: data.destination,
+    days: data.days,
+    destinationType: data.destinationType,
+    travelStyle: data.travelStyle,
+    budget: data.budget,
+    startingLocation: data.startingLocation,
+    content: data.content,
+  } : null
+  const loading = requestedView && itineraryQuery.isLoading
+  const missing = requestedView && itineraryQuery.isError
 
   const editMode = mode === "edit" && canEdit
 
@@ -42,7 +33,9 @@ function CreateItinerary() {
       {loading ? <p className="text-muted">Loading...</p> : null}
       {missing ? (
         <div className="alert alert-warning" role="alert">
-          Itinerary not found.
+          {itineraryQuery.error instanceof Error && itineraryQuery.error.message !== "Request failed"
+            ? itineraryQuery.error.message
+            : "Itinerary not found."}
         </div>
       ) : null}
       {!loading && !missing ? (
