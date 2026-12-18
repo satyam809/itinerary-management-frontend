@@ -4,6 +4,7 @@ import "./globals.css";
 import "bootstrap/dist/css/bootstrap.min.css";
 import AuthProvider from "@/features/auth/components/AuthProvider";
 import QueryProvider from "@/app/QueryProvider";
+import StoreProvider from "@/app/StoreProvider";
 import ToastProvider from "@/components/common/ToastProvider";
 import ConfirmationProvider from "@/components/common/ConfirmationProvider";
 
@@ -32,13 +33,15 @@ export default function RootLayout({
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
-        <QueryProvider>
-          <ConfirmationProvider>
-            <ToastProvider>
-              <AuthProvider>{children}</AuthProvider>
-            </ToastProvider>
-          </ConfirmationProvider>
-        </QueryProvider>
+        <StoreProvider>
+          <QueryProvider>
+            <ConfirmationProvider>
+              <ToastProvider>
+                <AuthProvider>{children}</AuthProvider>
+              </ToastProvider>
+            </ConfirmationProvider>
+          </QueryProvider>
+        </StoreProvider>
       </body>
     </html>
   );

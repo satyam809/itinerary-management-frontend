@@ -1,26 +1,18 @@
 "use client"
 
 import {
-  createContext,
   useCallback,
-  useContext,
-  useMemo,
-  useRef,
-  useState,
   useEffect,
 } from "react"
-
-type ToastType = "success" | "error"
-type ToastNotification = {
-  id: number
-  message: string
-  type: ToastType
-}
-type ToastContextValue = {
-  showToast: (message: string, type?: ToastType) => void
-}
-
-const ToastContext = createContext<ToastContextValue | null>(null)
+import { useDispatch, useSelector } from "react-redux"
+import type { AppDispatch } from "@/store"
+import {
+  dismissToast,
+  enqueueToast,
+  selectToasts,
+  type ToastNotification,
+  type ToastType,
+} from "@/store/toastSlice"
 
 function ToastItem({
   toast,
@@ -57,36 +49,34 @@ function ToastItem({
 }
 
 export default function ToastProvider({ children }: { children: React.ReactNode }) {
-  const [toasts, setToasts] = useState<ToastNotification[]>([])
-  const nextId = useRef(0)
+  const dispatch = useDispatch<AppDispatch>()
+  const toasts = useSelector(selectToasts)
 
-  const showToast = useCallback((message: string, type: ToastType = "success") => {
-    nextId.current += 1
-    setToasts((current) => [...current, { id: nextId.current, message, type }])
-  }, [])
-
-  const dismissToast = useCallback((id: number) => {
-    setToasts((current) => current.filter((toast) => toast.id !== id))
-  }, [])
-
-  const value = useMemo(() => ({ showToast }), [showToast])
+  const handleDismiss = useCallback(
+    (id: number) => dispatch(dismissToast(id)),
+    [dispatch],
+  )
 
   return (
-    <ToastContext.Provider value={value}>
+    <>
       {children}
       <div className="app-toast-container" aria-label="Notifications">
         {toasts.map((toast) => (
-          <ToastItem key={toast.id} toast={toast} onDismiss={dismissToast} />
+          <ToastItem key={toast.id} toast={toast} onDismiss={handleDismiss} />
         ))}
       </div>
-    </ToastContext.Provider>
+    </>
   )
 }
 
 export function useToast() {
-  const context = useContext(ToastContext)
-  if (!context) {
-    throw new Error("useToast must be used within ToastProvider")
+  const dispatch = useDispatch<AppDispatch>()
+  return {
+    showToast: useCallback(
+      (message: string, type: ToastType = "success") => {
+        dispatch(enqueueToast({ message, type }))
+      },
+      [dispatch],
+    ),
   }
-  return context
 }

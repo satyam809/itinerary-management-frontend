@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { useDispatch, useSelector } from "react-redux";
 import { useAuth } from "@/features/auth/components/AuthProvider";
 import { useUpdateUserStatus, useUsers } from "@/features/users/hooks/useUsers";
 import { useToast } from "@/components/common/ToastProvider";
@@ -9,18 +10,22 @@ import { useConfirmation } from "@/components/common/ConfirmationProvider";
 import { useDebounce } from "@/hooks/useDebounce";
 import SortableTableHeader from "@/components/common/SortableTableHeader";
 import TablePagination from "@/components/common/TablePagination";
+import {
+  selectUserDirectory,
+  setUserLimit,
+  setUserPage,
+  setUserSearch,
+  toggleUserSort,
+} from "@/store/userDirectorySlice";
 
 export default function UsersPage() {
   const { user, isLoading: isAuthLoading } = useAuth();
   const { showToast } = useToast();
   const { confirm } = useConfirmation();
   const router = useRouter();
-  const [search, setSearch] = useState("");
+  const dispatch = useDispatch();
+  const { search, page, limit, sortBy, sortDirection } = useSelector(selectUserDirectory);
   const debouncedSearch = useDebounce(search, 300);
-  const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(10);
-  const [sortBy, setSortBy] = useState("createdAt");
-  const [sortDirection, setSortDirection] = useState("desc");
   const usersQuery = useUsers(
     { page, limit, sortBy, sortDirection, search: debouncedSearch },
     { enabled: !isAuthLoading && user?.role === "super_admin" },
@@ -51,27 +56,19 @@ export default function UsersPage() {
   }
 
   function handleSort(field) {
-    if (sortBy === field) {
-      setSortDirection((current) => (current === "asc" ? "desc" : "asc"));
-    } else {
-      setSortBy(field);
-      setSortDirection("asc");
-    }
-    setPage(1);
+    dispatch(toggleUserSort(field));
   }
 
   function handleSearchChange(event) {
-    setSearch(event.target.value);
-    setPage(1);
+    dispatch(setUserSearch(event.target.value));
   }
 
   function handlePageChange(nextPage) {
-    setPage(Math.min(totalPages, Math.max(1, nextPage)));
+    dispatch(setUserPage(Math.min(totalPages, Math.max(1, nextPage))));
   }
 
   function handlePageSizeChange(nextLimit) {
-    setLimit(nextLimit);
-    setPage(1);
+    dispatch(setUserLimit(nextLimit));
   }
 
   async function handleStatusChange(account) {
