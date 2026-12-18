@@ -25,6 +25,155 @@ body {
   font-family: Arial, Helvetica, sans-serif;
 }
 
+.app-toast-container {
+  position: fixed;
+  top: 1rem;
+  right: 1rem;
+  z-index: 1100;
+  display: grid;
+  width: min(24rem, calc(100vw - 2rem));
+  gap: 0.5rem;
+}
+
+.confirmation-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgba(15, 23, 42, 0.55);
+  backdrop-filter: blur(4px);
+  animation: confirmation-fade-in 160ms ease-out;
+}
+
+.confirmation-dialog {
+  width: min(100%, 28rem);
+  padding: 2rem;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  border-radius: 1.25rem;
+  background: #fff;
+  box-shadow: 0 24px 80px rgba(15, 23, 42, 0.24);
+  animation: confirmation-rise-in 180ms ease-out;
+}
+
+.confirmation-icon {
+  display: grid;
+  width: 3.25rem;
+  height: 3.25rem;
+  place-items: center;
+  margin-bottom: 1.25rem;
+  border-radius: 1rem;
+}
+
+.confirmation-icon svg {
+  width: 1.7rem;
+  height: 1.7rem;
+}
+
+.confirmation-icon-danger {
+  color: #dc3545;
+  background: #fff0f1;
+}
+
+.confirmation-icon-primary {
+  color: #0d6efd;
+  background: #edf4ff;
+}
+
+.confirmation-title {
+  margin: 0 0 0.6rem;
+  color: #172033;
+  font-size: 1.35rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.confirmation-message {
+  margin: 0;
+  color: #647084;
+  font-size: 0.96rem;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.confirmation-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  margin-top: 1.75rem;
+}
+
+.confirmation-actions button {
+  min-height: 2.75rem;
+  padding: 0.6rem 1rem;
+  border: 1px solid transparent;
+  border-radius: 0.7rem;
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, transform 140ms ease;
+}
+
+.confirmation-actions button:hover {
+  transform: translateY(-1px);
+}
+
+.confirmation-actions button:focus-visible {
+  outline: 3px solid rgba(13, 110, 253, 0.35);
+  outline-offset: 2px;
+}
+
+.confirmation-cancel {
+  border-color: #dce1e8 !important;
+  background: #fff;
+  color: #475467;
+}
+
+.confirmation-cancel:hover {
+  background: #f7f8fa;
+}
+
+.confirmation-accept-danger {
+  background: #dc3545;
+  color: #fff;
+}
+
+.confirmation-accept-danger:hover {
+  background: #bb2d3b;
+}
+
+.confirmation-accept-primary {
+  background: #0d6efd;
+  color: #fff;
+}
+
+.confirmation-accept-primary:hover {
+  background: #0b5ed7;
+}
+
+@keyframes confirmation-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes confirmation-rise-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .confirmation-backdrop,
+  .confirmation-dialog {
+    animation: none;
+  }
+
+  .confirmation-actions button {
+    transition: none;
+  }
+}
+
 .itinerary-dashboard-layout,
 .itinerary-dashboard-main,
 .itinerary-dashboard-content,

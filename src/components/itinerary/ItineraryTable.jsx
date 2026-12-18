@@ -86,7 +86,6 @@ export default function ItineraryTable({
   shareEmail,
   shareRole,
   shareError,
-  shareMessage,
   onToggleSharing,
   onShareSubmit,
   onShareEmailChange,
@@ -251,7 +250,6 @@ export default function ItineraryTable({
                         </form>
 
                         {shareError ? <div className="alert alert-danger py-2 mb-3" role="alert">{shareError}</div> : null}
-                        {shareMessage ? <div className="alert alert-success py-2 mb-3" role="status">{shareMessage}</div> : null}
                         {sharesLoading ? <p className="text-muted mb-0">Loading collaborators...</p> : null}
                         {!sharesLoading && (sharesByItinerary[itinerary.id] ?? []).length === 0 ? (
                           <p className="text-muted mb-0">No collaborators yet.</p>

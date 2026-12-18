@@ -4,8 +4,12 @@ import Link from "next/link"
 import { useEffect, useState } from "react"
 import { apiFetch } from "@/services/api"
 import ItineraryTable from "@/components/itinerary/ItineraryTable"
+import { useToast } from "@/components/common/ToastProvider"
+import { useConfirmation } from "@/components/common/ConfirmationProvider"
 
 export default function ListItineraryPage() {
+  const { showToast } = useToast()
+  const { confirm } = useConfirmation()
   const [itineraries, setItineraries] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -17,7 +21,6 @@ export default function ListItineraryPage() {
   const [shareEmail, setShareEmail] = useState("")
   const [shareRole, setShareRole] = useState("view")
   const [shareError, setShareError] = useState(null)
-  const [shareMessage, setShareMessage] = useState(null)
   const [page, setPage] = useState(1)
   const [limit, setLimit] = useState(10)
   const [total, setTotal] = useState(0)
@@ -34,7 +37,6 @@ export default function ListItineraryPage() {
 
     setSharingId(itineraryId)
     setShareError(null)
-    setShareMessage(null)
     setSharesLoading(true)
     try {
       const shares = await apiFetch(`/itineraries/${itineraryId}/shares`)
@@ -50,7 +52,6 @@ export default function ListItineraryPage() {
     event.preventDefault()
     setShareAction("adding")
     setShareError(null)
-    setShareMessage(null)
     try {
       const share = await apiFetch(`/itineraries/${itineraryId}/shares`, {
         method: "POST",
@@ -64,7 +65,7 @@ export default function ListItineraryPage() {
         }
       })
       setShareEmail("")
-      setShareMessage("Access granted.")
+      showToast("Itinerary shared successfully.")
     } catch (err) {
       setShareError(err instanceof Error ? err.message : "Could not share itinerary")
     } finally {
@@ -75,7 +76,6 @@ export default function ListItineraryPage() {
   async function handleRoleChange(itineraryId, share, role) {
     setShareAction(share.userId)
     setShareError(null)
-    setShareMessage(null)
     try {
       const updated = await apiFetch(
         `/itineraries/${itineraryId}/shares/${encodeURIComponent(share.userId)}`,
@@ -87,7 +87,7 @@ export default function ListItineraryPage() {
           item.userId === updated.userId ? updated : item,
         ),
       }))
-      setShareMessage("Permission updated.")
+      showToast("Collaborator permission updated.")
     } catch (err) {
       setShareError(err instanceof Error ? err.message : "Could not update permission")
     } finally {
@@ -99,7 +99,6 @@ export default function ListItineraryPage() {
     if (!window.confirm(`Revoke access for ${share.email}?`)) return
     setShareAction(share.userId)
     setShareError(null)
-    setShareMessage(null)
     try {
       await apiFetch(
         `/itineraries/${itineraryId}/shares/${encodeURIComponent(share.userId)}`,
@@ -109,7 +108,7 @@ export default function ListItineraryPage() {
         ...current,
         [itineraryId]: (current[itineraryId] ?? []).filter((item) => item.userId !== share.userId),
       }))
-      setShareMessage("Access revoked.")
+      showToast("Collaborator access revoked.")
     } catch (err) {
       setShareError(err instanceof Error ? err.message : "Could not revoke access")
     } finally {
@@ -118,15 +117,20 @@ export default function ListItineraryPage() {
   }
 
   async function handleDelete(itinerary) {
-    if (!window.confirm(`Delete itinerary for ${itinerary.destination}? This cannot be undone.`)) {
-      return
-    }
+    const confirmed = await confirm({
+      title: "Delete itinerary?",
+      message: `The itinerary for ${itinerary.destination} will be permanently deleted. This action cannot be undone.`,
+      confirmLabel: "Delete itinerary",
+      tone: "danger",
+    })
+    if (!confirmed) return
 
     setDeletingId(itinerary.id)
     setError(null)
     setLoading(true)
     try {
       await apiFetch(`/itineraries/${itinerary.id}`, { method: "DELETE" })
+      showToast("Itinerary deleted successfully.")
       setRefreshToken((current) => current + 1)
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not delete itinerary")
@@ -210,7 +214,6 @@ export default function ListItineraryPage() {
           shareEmail={shareEmail}
           shareRole={shareRole}
           shareError={shareError}
-          shareMessage={shareMessage}
           onToggleSharing={toggleSharing}
           onShareSubmit={handleShareSubmit}
           onShareEmailChange={setShareEmail}

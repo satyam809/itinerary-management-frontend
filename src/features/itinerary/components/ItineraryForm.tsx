@@ -9,6 +9,7 @@ import ItineraryResult from "./ItineraryResult"
 import { BUDGETS, DESTINATION_TYPES, TRAVEL_STYLES } from "@/features/itinerary/options"
 import { exportItineraryPdf } from "@/features/itinerary/utils/exportItineraryPdf"
 import { apiFetch } from "@/services/api"
+import { useToast } from "@/components/common/ToastProvider"
 
 export type ViewItinerary = {
   destination: string
@@ -330,7 +331,7 @@ export default function ItineraryForm({
   const [loading, setLoading] = useState(false)
   const [result, setResult] = useState<string | null>(initial?.content ?? null)
   const [error, setError] = useState<string | null>(null)
-  const [savedMessage, setSavedMessage] = useState<string | null>(null)
+  const { showToast } = useToast()
   const editableContent = useState(() => parseEditableContent(initial?.content))[0]
   const [editableDays, setEditableDays] = useState<EditableDay[]>(() => editableContent?.days ?? [])
   const [rawContentFallback, setRawContentFallback] = useState(initial?.content ?? "")
@@ -373,7 +374,6 @@ export default function ItineraryForm({
   const onSubmit = async (values: ItineraryFormValues) => {
     if (isView) return
     setError(null)
-    setSavedMessage(null)
     setLoading(true)
 
     try {
@@ -394,7 +394,7 @@ export default function ItineraryForm({
           }),
         })
         setResult(content)
-        setSavedMessage("Itinerary updated.")
+        showToast("Itinerary updated successfully.")
         return
       }
 
@@ -412,9 +412,7 @@ export default function ItineraryForm({
       })
 
       setResult(data.text ?? JSON.stringify(data.raw ?? data))
-      if (data.itinerary?.id) {
-        setSavedMessage("Itinerary saved.")
-      }
+      showToast("Itinerary generated successfully.")
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : String(err))
     } finally {
@@ -697,10 +695,6 @@ export default function ItineraryForm({
 
               {error && (
                 <div className="alert alert-danger mt-3">Error: {error}</div>
-              )}
-
-              {savedMessage && (
-                <div className="alert alert-success mt-3 mb-0">{savedMessage}</div>
               )}
 
               <div className="mt-auto" />

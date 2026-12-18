@@ -4,15 +4,18 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/features/auth/components/AuthProvider";
 import { listUsers, updateUserStatus } from "@/features/users/services/users";
+import { useToast } from "@/components/common/ToastProvider";
+import { useConfirmation } from "@/components/common/ConfirmationProvider";
 
 export default function UsersPage() {
   const { user, isLoading: isAuthLoading } = useAuth();
+  const { showToast } = useToast();
+  const { confirm } = useConfirmation();
   const router = useRouter();
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
   const [actionError, setActionError] = useState(null);
-  const [feedback, setFeedback] = useState(null);
   const [updatingId, setUpdatingId] = useState(null);
   const [reloadKey, setReloadKey] = useState(0);
 
@@ -51,22 +54,25 @@ export default function UsersPage() {
   async function handleStatusChange(account) {
     const isActive = !account.isActive;
     const accountName = account.name || account.email;
-    const confirmation = isActive
-      ? `Re-enable ${accountName}'s account?`
-      : `Disable ${accountName}'s account? They will no longer be able to sign in.`;
-
-    if (!window.confirm(confirmation)) return;
+    const confirmed = await confirm({
+      title: isActive ? "Re-enable this account?" : "Disable this account?",
+      message: isActive
+        ? `${accountName} will be able to sign in again.`
+        : `${accountName} will no longer be able to sign in until the account is re-enabled.`,
+      confirmLabel: isActive ? "Re-enable account" : "Disable account",
+      tone: isActive ? "primary" : "danger",
+    })
+    if (!confirmed) return
 
     setUpdatingId(account.id);
     setActionError(null);
-    setFeedback(null);
 
     try {
       const updatedUser = await updateUserStatus(account.id, isActive);
       setUsers((current) =>
         current.map((item) => (item.id === updatedUser.id ? updatedUser : item)),
       );
-      setFeedback(`${accountName}'s account was ${isActive ? "re-enabled" : "disabled"}.`);
+      showToast(`${accountName}'s account was ${isActive ? "re-enabled" : "disabled"}.`);
     } catch (err) {
       setActionError(err instanceof Error ? err.message : "Could not update account status");
     } finally {
@@ -89,7 +95,6 @@ export default function UsersPage() {
         <p className="text-muted mb-0">Manage account access for all users.</p>
       </div>
 
-      {feedback ? <div className="alert alert-success" role="status">{feedback}</div> : null}
       {actionError ? <div className="alert alert-danger" role="alert">{actionError}</div> : null}
 
       {loading ? (
