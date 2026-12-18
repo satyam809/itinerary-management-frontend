@@ -8,6 +8,7 @@ export type AuthUser = {
   name: string | null
   email: string
   image: string | null
+  role: "user" | "super_admin"
 }
 
 type AuthContextValue = {
