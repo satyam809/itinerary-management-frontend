@@ -157,6 +157,8 @@ export default function UsersPage() {
                     </SortableTableHeader>
                   </th>
                   <th scope="col">Role</th>
+                  <th scope="col" className="text-center">Created itineraries</th>
+                  <th scope="col" className="text-center">Shared itineraries</th>
                   <th scope="col">Status</th>
                   <th scope="col">
                     <SortableTableHeader field="createdAt" sortBy={sortBy} sortDirection={sortDirection} onSort={handleSort}>
@@ -182,6 +184,8 @@ export default function UsersPage() {
                         {account.role === "super_admin" ? "Super Admin" : "User"}
                       </span>
                     </td>
+                    <td className="text-center">{account.createdItinerariesCount}</td>
+                    <td className="text-center">{account.sharedItinerariesCount}</td>
                     <td>
                       <div className="form-check form-switch mb-0">
                         <input
