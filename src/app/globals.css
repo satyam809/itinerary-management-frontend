@@ -996,6 +996,96 @@ body > .itinerary-pdf-export:last-child {
   min-width: 0;
 }
 
+.dashboard-page-heading {
+  align-items: flex-start;
+  margin-bottom: 1.75rem;
+}
+
+.dashboard-page-description {
+  margin: 0.45rem 0 0;
+  color: #6c757d;
+  font-size: 0.95rem;
+}
+
+.dashboard-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 1rem;
+}
+
+.dashboard-stat-card {
+  min-width: 0;
+  padding: 1.25rem;
+  border: 1px solid #e6eaf0;
+  border-radius: 0.9rem;
+  background: #fff;
+  box-shadow: 0 0.25rem 1.25rem rgba(33, 37, 41, 0.06);
+}
+
+.dashboard-stat-icon {
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  place-items: center;
+  margin-bottom: 1.25rem;
+  border-radius: 0.8rem;
+}
+
+.dashboard-stat-icon svg {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.dashboard-stat-icon-itineraries {
+  color: #0d6efd;
+  background: #edf4ff;
+}
+
+.dashboard-stat-icon-shares {
+  color: #7048e8;
+  background: #f2edff;
+}
+
+.dashboard-stat-icon-users {
+  color: #087f5b;
+  background: #e6fcf5;
+}
+
+.dashboard-stat-icon-today {
+  color: #b54708;
+  background: #fff4e6;
+}
+
+.dashboard-stat-label {
+  margin: 0;
+  color: #596579;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.dashboard-stat-value {
+  margin: 0.35rem 0;
+  color: #172033;
+  font-size: clamp(1.8rem, 3vw, 2.25rem);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1.2;
+}
+
+.dashboard-stat-detail {
+  margin: 0;
+  color: #7a8494;
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+.dashboard-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
 .itinerary-table.users-table {
   min-width: 760px;
 }

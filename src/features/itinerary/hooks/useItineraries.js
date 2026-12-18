@@ -12,6 +12,10 @@ import {
 } from "@/features/itinerary/services/itineraries"
 import { queryKeys } from "@/lib/queryKeys"
 
+function invalidateDashboardStats(queryClient) {
+  return queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.stats })
+}
+
 export function useItineraries(params) {
   return useQuery({
     queryKey: queryKeys.itineraries.list(params),
@@ -44,7 +48,10 @@ export function useDeleteItinerary() {
     mutationFn: deleteItinerary,
     onSuccess: (_data, id) => {
       queryClient.removeQueries({ queryKey: queryKeys.itineraries.detail(id) })
-      return queryClient.invalidateQueries({ queryKey: queryKeys.itineraries.lists() })
+      return Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.itineraries.lists() }),
+        invalidateDashboardStats(queryClient),
+      ])
     },
   })
 }
@@ -64,7 +71,11 @@ export function useGenerateItinerary() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: generateItinerary,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.itineraries.lists() }),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.itineraries.lists() }),
+        invalidateDashboardStats(queryClient),
+      ]),
   })
 }
 
@@ -72,10 +83,14 @@ function useShareMutation(mutationFn) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn,
-    onSuccess: (_data, variables) =>
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.itineraries.shares(variables.itineraryId),
-      }),
+    onSuccess: (_data, variables) => {
+      return Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.itineraries.shares(variables.itineraryId),
+        }),
+        invalidateDashboardStats(queryClient),
+      ])
+    },
   })
 }
 

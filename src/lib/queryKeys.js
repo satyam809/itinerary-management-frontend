@@ -6,6 +6,9 @@ export const queryKeys = {
     all: ["users"],
     list: (params) => ["users", "list", params],
   },
+  dashboard: {
+    stats: ["dashboard", "stats"],
+  },
   itineraries: {
     all: ["itineraries"],
     lists: () => ["itineraries", "list"],
