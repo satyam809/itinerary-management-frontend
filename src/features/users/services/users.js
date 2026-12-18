@@ -1,8 +1,14 @@
 import { apiFetch } from "@/services/api"
 
-export async function listUsers() {
-  const data = await apiFetch("/users")
-  return data.users
+export async function listUsers({ page, limit, sortBy, sortDirection, search }) {
+  const query = new URLSearchParams({
+    page: String(page),
+    limit: String(limit),
+    sortBy,
+    sortDirection,
+    search,
+  })
+  return apiFetch(`/users?${query.toString()}`)
 }
 
 export async function updateUserStatus(id, isActive) {

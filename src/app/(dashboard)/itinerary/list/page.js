@@ -6,6 +6,7 @@ import { apiFetch } from "@/services/api"
 import ItineraryTable from "@/components/itinerary/ItineraryTable"
 import { useToast } from "@/components/common/ToastProvider"
 import { useConfirmation } from "@/components/common/ConfirmationProvider"
+import TablePagination from "@/components/common/TablePagination"
 
 export default function ListItineraryPage() {
   const { showToast } = useToast()
@@ -181,6 +182,13 @@ export default function ListItineraryPage() {
     setPage(Math.min(totalPages, Math.max(1, nextPage)))
   }
 
+  function handlePageSizeChange(nextLimit) {
+    setLoading(true)
+    setError(null)
+    setLimit(nextLimit)
+    setPage(1)
+  }
+
   return (
     <main className="itinerary-page p-3 p-md-4">
       <div className="itinerary-page-heading">
@@ -225,49 +233,16 @@ export default function ListItineraryPage() {
       ) : null}
 
       {!loading && !error && total > 0 ? (
-        <div className="itinerary-pagination">
-          <div className="itinerary-pagination-summary">
-            Showing {((page - 1) * limit) + 1}-{Math.min(page * limit, total)} of {total}
-          </div>
-          <div className="itinerary-pagination-controls">
-            <label htmlFor="itinerary-page-size">Rows</label>
-            <select
-              id="itinerary-page-size"
-              className="form-select form-select-sm"
-              value={limit}
-              onChange={(event) => {
-                setLoading(true)
-                setError(null)
-                setLimit(Number(event.target.value))
-                setPage(1)
-              }}
-            >
-              <option value={10}>10</option>
-              <option value={25}>25</option>
-              <option value={50}>50</option>
-              <option value={100}>100</option>
-            </select>
-            <button
-              type="button"
-              className="itinerary-page-button"
-              disabled={page <= 1}
-              onClick={() => handlePageChange(page - 1)}
-              aria-label="Previous page"
-            >
-              ‹
-            </button>
-            <span className="itinerary-page-position">Page {page} of {totalPages}</span>
-            <button
-              type="button"
-              className="itinerary-page-button"
-              disabled={page >= totalPages}
-              onClick={() => handlePageChange(page + 1)}
-              aria-label="Next page"
-            >
-              ›
-            </button>
-          </div>
-        </div>
+        <TablePagination
+          idPrefix="itinerary"
+          page={page}
+          limit={limit}
+          total={total}
+          totalPages={totalPages}
+          itemLabel="itineraries"
+          onPageChange={handlePageChange}
+          onPageSizeChange={handlePageSizeChange}
+        />
       ) : null}
     </main>
   )

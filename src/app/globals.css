@@ -988,6 +988,18 @@ body > .itinerary-pdf-export:last-child {
   white-space: nowrap;
 }
 
+.users-search {
+  width: min(100%, 22rem);
+}
+
+.users-page-heading {
+  min-width: 0;
+}
+
+.itinerary-table.users-table {
+  min-width: 760px;
+}
+
 .itinerary-table-card {
   width: 100%;
   max-width: 100%;
@@ -1422,15 +1434,22 @@ body > .itinerary-pdf-export:last-child {
   opacity: 0.45;
 }
 
-.itinerary-page-position {
-  min-width: 72px;
-  text-align: center;
-  white-space: nowrap;
+.itinerary-page-button.is-current {
+  border-color: #0d6efd;
+  background: #0d6efd;
+  color: #fff;
+  font-size: 0.85rem;
+  font-weight: 600;
 }
 
 @media (max-width: 767.98px) {
   .itinerary-page-heading {
     align-items: center;
+  }
+
+  .users-page-heading {
+    align-items: stretch;
+    flex-direction: column;
   }
 
   .itinerary-create-button {
