@@ -41,14 +41,14 @@ export default function UsersPage() {
     let active = true;
     listUsers({ page, limit, sortBy, sortDirection, search: debouncedSearch })
       .then((data) => {
-        if (!active) return;
+        if (!active || searchRef.current !== debouncedSearch) return;
         setUsers(Array.isArray(data?.items) ? data.items : []);
         setTotal(Number(data?.total) || 0);
         setTotalPages(Math.max(1, Number(data?.totalPages) || 1));
         setPage(Math.max(1, Number(data?.page) || 1));
       })
       .catch((err) => {
-        if (active) {
+        if (active && searchRef.current === debouncedSearch) {
           setLoadError(err instanceof Error ? err.message : "Could not load users");
         }
       })
