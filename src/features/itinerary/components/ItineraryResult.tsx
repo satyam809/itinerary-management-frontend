@@ -1,11 +1,11 @@
 "use client"
 
-import React, { useEffect, useState } from "react"
+import { useState } from "react"
 import ReactMarkdown from "react-markdown"
 import remarkGfm from "remark-gfm"
 import rehypeRaw from "rehype-raw"
 import { BUDGETS, DESTINATION_TYPES, optionLabel, TRAVEL_STYLES } from "@/features/itinerary/options"
-import { apiFetch } from "@/services/api"
+import { useItineraryPhotos } from "@/features/itinerary/hooks/usePlaceSearch"
 
 type Block = { title: string; markdown: string }
 
@@ -336,23 +336,8 @@ export default function ItineraryResult({
   const parsed = result ? parseItineraryJson(result) : null
   const blocks = result && !parsed ? parseIntoDayBlocks(result) : []
 
-  const [images, setImages] = useState<Record<number, string | null>>({})
-  const blockKey = blocks.map((block) => block.title).join("|")
-
-  useEffect(() => {
-    if (!result || !blocks.length) return
-    blocks.forEach(async (b, i) => {
-      try {
-        const query = encodeURIComponent(`${destination ? destination + " " : ""}${b.title}`)
-        const data = await apiFetch(`/photos/search?query=${query}`)
-        setImages((prev) => ({ ...prev, [i]: data?.url ?? null }))
-      } catch {
-        setImages((prev) => ({ ...prev, [i]: null }))
-      }
-    })
-    // blockKey tracks day titles; `blocks` is a new array each render.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [result, destination, blockKey])
+  const photosQuery = useItineraryPhotos(destination, blocks, Boolean(result && blocks.length))
+  const images = photosQuery.data ?? []
 
   if (loading) {
     return (
@@ -389,7 +374,7 @@ export default function ItineraryResult({
             <div className="card-body">
               <h3 className="h6 mb-2">{b.title}</h3>
               {images[i] ? (
-                <img src={images[i] ?? undefined} alt="" className="img-fluid rounded mb-2" />
+                <img src={images[i]} alt="" className="img-fluid rounded mb-2" />
               ) : null}
               <div className="markdown-container" dir="auto">
                 <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeRaw]}>

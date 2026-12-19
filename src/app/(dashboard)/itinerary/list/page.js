@@ -1,32 +1,72 @@
 "use client"
 
 import Link from "next/link"
-import { useEffect, useState } from "react"
-import { apiFetch } from "@/services/api"
+import { useState } from "react"
+import {
+  useCreateItineraryShare,
+  useDeleteItinerary,
+  useDeleteItineraryShare,
+  useItineraries,
+  useItineraryShares,
+  useUpdateItineraryShare,
+} from "@/features/itinerary/hooks/useItineraries"
 import ItineraryTable from "@/components/itinerary/ItineraryTable"
+import { useToast } from "@/components/common/ToastProvider"
+import { useConfirmation } from "@/components/common/ConfirmationProvider"
+import TablePagination from "@/components/common/TablePagination"
 
 export default function ListItineraryPage() {
-  const [itineraries, setItineraries] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(null)
-  const [deletingId, setDeletingId] = useState(null)
+  const { showToast } = useToast()
+  const { confirm } = useConfirmation()
   const [sharingId, setSharingId] = useState(null)
-  const [sharesByItinerary, setSharesByItinerary] = useState({})
-  const [sharesLoading, setSharesLoading] = useState(false)
-  const [shareAction, setShareAction] = useState(null)
   const [shareEmail, setShareEmail] = useState("")
   const [shareRole, setShareRole] = useState("view")
   const [shareError, setShareError] = useState(null)
-  const [shareMessage, setShareMessage] = useState(null)
   const [page, setPage] = useState(1)
   const [limit, setLimit] = useState(10)
-  const [total, setTotal] = useState(0)
-  const [totalPages, setTotalPages] = useState(1)
   const [sortBy, setSortBy] = useState("createdAt")
   const [sortDirection, setSortDirection] = useState("desc")
-  const [refreshToken, setRefreshToken] = useState(0)
+  const itineraryParams = { page, limit, sortBy, sortDirection }
+  const itinerariesQuery = useItineraries(itineraryParams)
+  const sharesQuery = useItineraryShares(sharingId)
+  const deleteMutation = useDeleteItinerary()
+  const createShareMutation = useCreateItineraryShare()
+  const updateShareMutation = useUpdateItineraryShare()
+  const deleteShareMutation = useDeleteItineraryShare()
+  const itineraries = Array.isArray(itinerariesQuery.data)
+    ? itinerariesQuery.data
+    : Array.isArray(itinerariesQuery.data?.items) ? itinerariesQuery.data.items : []
+  const total = Array.isArray(itinerariesQuery.data)
+    ? itinerariesQuery.data.length
+    : Number(itinerariesQuery.data?.total) || 0
+  const totalPages = Array.isArray(itinerariesQuery.data)
+    ? 1
+    : Math.max(1, Number(itinerariesQuery.data?.totalPages) || 1)
+  const currentPage = Array.isArray(itinerariesQuery.data)
+    ? page
+    : Math.max(1, Number(itinerariesQuery.data?.page) || page)
+  const loading = itinerariesQuery.isLoading
+  const error = itinerariesQuery.error instanceof Error
+    ? itinerariesQuery.error.message
+    : itinerariesQuery.error ? "Could not load itineraries"
+    : deleteMutation.error instanceof Error ? deleteMutation.error.message
+    : deleteMutation.error ? "Could not delete itinerary" : null
+  const deletingId = deleteMutation.isPending ? deleteMutation.variables : null
+  const sharesByItinerary = sharingId
+    ? { [sharingId]: Array.isArray(sharesQuery.data) ? sharesQuery.data : [] }
+    : {}
+  const sharesLoading = sharesQuery.isLoading
+  const shareAction = createShareMutation.isPending
+    ? "adding"
+    : updateShareMutation.isPending
+      ? updateShareMutation.variables?.userId
+      : deleteShareMutation.isPending ? deleteShareMutation.variables?.userId : null
+  const mutationError = createShareMutation.error || updateShareMutation.error || deleteShareMutation.error
+  const visibleShareError = shareError || (mutationError instanceof Error
+    ? mutationError.message
+    : mutationError ? "Could not update collaborators" : null)
 
-  async function toggleSharing(itineraryId) {
+  function toggleSharing(itineraryId) {
     if (sharingId === itineraryId) {
       setSharingId(null)
       return
@@ -34,134 +74,64 @@ export default function ListItineraryPage() {
 
     setSharingId(itineraryId)
     setShareError(null)
-    setShareMessage(null)
-    setSharesLoading(true)
-    try {
-      const shares = await apiFetch(`/itineraries/${itineraryId}/shares`)
-      setSharesByItinerary((current) => ({ ...current, [itineraryId]: shares }))
-    } catch (err) {
-      setShareError(err instanceof Error ? err.message : "Could not load collaborators")
-    } finally {
-      setSharesLoading(false)
-    }
   }
 
   async function handleShareSubmit(event, itineraryId) {
     event.preventDefault()
-    setShareAction("adding")
     setShareError(null)
-    setShareMessage(null)
     try {
-      const share = await apiFetch(`/itineraries/${itineraryId}/shares`, {
-        method: "POST",
-        body: JSON.stringify({ email: shareEmail, role: shareRole }),
-      })
-      setSharesByItinerary((current) => {
-        const existing = current[itineraryId] ?? []
-        return {
-          ...current,
-          [itineraryId]: [...existing.filter((item) => item.userId !== share.userId), share],
-        }
+      await createShareMutation.mutateAsync({
+        itineraryId,
+        email: shareEmail,
+        role: shareRole,
       })
       setShareEmail("")
-      setShareMessage("Access granted.")
+      showToast("Itinerary shared successfully.")
     } catch (err) {
       setShareError(err instanceof Error ? err.message : "Could not share itinerary")
-    } finally {
-      setShareAction(null)
     }
   }
 
   async function handleRoleChange(itineraryId, share, role) {
-    setShareAction(share.userId)
     setShareError(null)
-    setShareMessage(null)
     try {
-      const updated = await apiFetch(
-        `/itineraries/${itineraryId}/shares/${encodeURIComponent(share.userId)}`,
-        { method: "PUT", body: JSON.stringify({ role }) },
-      )
-      setSharesByItinerary((current) => ({
-        ...current,
-        [itineraryId]: (current[itineraryId] ?? []).map((item) =>
-          item.userId === updated.userId ? updated : item,
-        ),
-      }))
-      setShareMessage("Permission updated.")
+      await updateShareMutation.mutateAsync({
+        itineraryId,
+        userId: share.userId,
+        role,
+      })
+      showToast("Collaborator permission updated.")
     } catch (err) {
       setShareError(err instanceof Error ? err.message : "Could not update permission")
-    } finally {
-      setShareAction(null)
     }
   }
 
   async function handleRevoke(itineraryId, share) {
     if (!window.confirm(`Revoke access for ${share.email}?`)) return
-    setShareAction(share.userId)
     setShareError(null)
-    setShareMessage(null)
     try {
-      await apiFetch(
-        `/itineraries/${itineraryId}/shares/${encodeURIComponent(share.userId)}`,
-        { method: "DELETE" },
-      )
-      setSharesByItinerary((current) => ({
-        ...current,
-        [itineraryId]: (current[itineraryId] ?? []).filter((item) => item.userId !== share.userId),
-      }))
-      setShareMessage("Access revoked.")
+      await deleteShareMutation.mutateAsync({ itineraryId, userId: share.userId })
+      showToast("Collaborator access revoked.")
     } catch (err) {
       setShareError(err instanceof Error ? err.message : "Could not revoke access")
-    } finally {
-      setShareAction(null)
     }
   }
 
   async function handleDelete(itinerary) {
-    if (!window.confirm(`Delete itinerary for ${itinerary.destination}? This cannot be undone.`)) {
-      return
-    }
+    const confirmed = await confirm({
+      title: "Delete itinerary?",
+      message: `The itinerary for ${itinerary.destination} will be permanently deleted. This action cannot be undone.`,
+      confirmLabel: "Delete itinerary",
+      tone: "danger",
+    })
+    if (!confirmed) return
 
-    setDeletingId(itinerary.id)
-    setError(null)
-    setLoading(true)
-    try {
-      await apiFetch(`/itineraries/${itinerary.id}`, { method: "DELETE" })
-      setRefreshToken((current) => current + 1)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not delete itinerary")
-    } finally {
-      setDeletingId(null)
-    }
+    deleteMutation.mutate(itinerary.id, {
+      onSuccess: () => showToast("Itinerary deleted successfully."),
+    })
   }
 
-  useEffect(() => {
-    const query = new URLSearchParams({
-      page: String(page),
-      limit: String(limit),
-      sortBy,
-      sortDirection,
-    })
-    apiFetch(`/itineraries?${query.toString()}`)
-      .then((data) => {
-        if (Array.isArray(data)) {
-          setItineraries(data)
-          setTotal(data.length)
-          setTotalPages(1)
-        } else {
-          setItineraries(Array.isArray(data?.items) ? data.items : [])
-          setTotal(Number(data?.total) || 0)
-          setPage(Math.max(1, Number(data?.page) || 1))
-          setTotalPages(Math.max(1, Number(data?.totalPages) || 1))
-        }
-      })
-      .catch((err) => setError(err instanceof Error ? err.message : "Could not load itineraries"))
-      .finally(() => setLoading(false))
-  }, [page, limit, sortBy, sortDirection, refreshToken])
-
   function handleSort(field) {
-    setLoading(true)
-    setError(null)
     if (sortBy === field) {
       setSortDirection((current) => (current === "asc" ? "desc" : "asc"))
     } else {
@@ -172,9 +142,12 @@ export default function ListItineraryPage() {
   }
 
   function handlePageChange(nextPage) {
-    setLoading(true)
-    setError(null)
     setPage(Math.min(totalPages, Math.max(1, nextPage)))
+  }
+
+  function handlePageSizeChange(nextLimit) {
+    setLimit(nextLimit)
+    setPage(1)
   }
 
   return (
@@ -190,7 +163,24 @@ export default function ListItineraryPage() {
       </div>
 
       {loading ? <p className="text-muted mb-0">Loading...</p> : null}
-      {error ? <div className="alert alert-danger">{error}</div> : null}
+      {error ? (
+        <div className="alert alert-danger" role="alert">
+          <p className="mb-2">{error}</p>
+          {itinerariesQuery.isError ? (
+            <button type="button" className="btn btn-sm btn-outline-danger" onClick={() => itinerariesQuery.refetch()}>
+              Try again
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+      {sharesQuery.error ? (
+        <div className="alert alert-danger" role="alert">
+          {sharesQuery.error instanceof Error ? sharesQuery.error.message : "Could not load collaborators"}
+          <button type="button" className="btn btn-sm btn-outline-danger ms-2" onClick={() => sharesQuery.refetch()}>
+            Try again
+          </button>
+        </div>
+      ) : null}
 
       {!loading && !error && itineraries.length === 0 ? (
         <p className="text-muted mb-0">No itineraries yet.</p>
@@ -209,8 +199,7 @@ export default function ListItineraryPage() {
           shareAction={shareAction}
           shareEmail={shareEmail}
           shareRole={shareRole}
-          shareError={shareError}
-          shareMessage={shareMessage}
+          shareError={visibleShareError}
           onToggleSharing={toggleSharing}
           onShareSubmit={handleShareSubmit}
           onShareEmailChange={setShareEmail}
@@ -222,49 +211,16 @@ export default function ListItineraryPage() {
       ) : null}
 
       {!loading && !error && total > 0 ? (
-        <div className="itinerary-pagination">
-          <div className="itinerary-pagination-summary">
-            Showing {((page - 1) * limit) + 1}-{Math.min(page * limit, total)} of {total}
-          </div>
-          <div className="itinerary-pagination-controls">
-            <label htmlFor="itinerary-page-size">Rows</label>
-            <select
-              id="itinerary-page-size"
-              className="form-select form-select-sm"
-              value={limit}
-              onChange={(event) => {
-                setLoading(true)
-                setError(null)
-                setLimit(Number(event.target.value))
-                setPage(1)
-              }}
-            >
-              <option value={10}>10</option>
-              <option value={25}>25</option>
-              <option value={50}>50</option>
-              <option value={100}>100</option>
-            </select>
-            <button
-              type="button"
-              className="itinerary-page-button"
-              disabled={page <= 1}
-              onClick={() => handlePageChange(page - 1)}
-              aria-label="Previous page"
-            >
-              ‹
-            </button>
-            <span className="itinerary-page-position">Page {page} of {totalPages}</span>
-            <button
-              type="button"
-              className="itinerary-page-button"
-              disabled={page >= totalPages}
-              onClick={() => handlePageChange(page + 1)}
-              aria-label="Next page"
-            >
-              ›
-            </button>
-          </div>
-        </div>
+        <TablePagination
+          idPrefix="itinerary"
+          page={currentPage}
+          limit={limit}
+          total={total}
+          totalPages={totalPages}
+          itemLabel="itineraries"
+          onPageChange={handlePageChange}
+          onPageSizeChange={handlePageSizeChange}
+        />
       ) : null}
     </main>
   )

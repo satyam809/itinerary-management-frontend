@@ -1,7 +1,8 @@
 "use client"
 
 import React, { useEffect, useRef, useState } from "react"
-import { apiFetch } from "@/services/api"
+import { usePlaceSearch } from "@/features/itinerary/hooks/usePlaceSearch"
+import { useDebounce } from "@/hooks/useDebounce"
 
 type Suggestion = {
   place_id?: number
@@ -27,53 +28,29 @@ export default function DestinationInput({
   disabled?: boolean
   required?: boolean
 }) {
-  const [query, setQuery] = useState(value || "")
-  const [suggestions, setSuggestions] = useState<Suggestion[]>([])
-  const [loading, setLoading] = useState(false)
+  const query = value || ""
+  const [showSuggestions, setShowSuggestions] = useState(Boolean(value))
   const [active, setActive] = useState<number | null>(null)
   const ref = useRef<HTMLDivElement | null>(null)
-  const timer = useRef<number | null>(null)
-
-  useEffect(() => {
-    setQuery(value || "")
-  }, [value])
-
-  useEffect(() => {
-    if (disabled || !query) {
-      setSuggestions([])
-      return
-    }
-
-    setLoading(true)
-    if (timer.current) window.clearTimeout(timer.current)
-    timer.current = window.setTimeout(async () => {
-      try {
-        const data = await apiFetch(`/places/search?q=${encodeURIComponent(query)}`)
-        const items: Suggestion[] = (Array.isArray(data) ? data : []).map((d: any) => ({
-          place_id: d.place_id,
-          display_name: d.display_name,
-          lat: d.lat,
-          lon: d.lon,
-        }))
-        setSuggestions(items)
-      } catch (err) {
-        setSuggestions([])
-      } finally {
-        setLoading(false)
-      }
-    }, 300)
-
-    return () => {
-      if (timer.current) window.clearTimeout(timer.current)
-    }
-  }, [query, disabled])
+  const debouncedQuery = useDebounce(query, 300)
+  const placesQuery = usePlaceSearch(debouncedQuery, !disabled)
+  const isSearching = !disabled && Boolean(query.trim()) && query !== debouncedQuery
+  const loading = isSearching || placesQuery.isFetching
+  const suggestions: Suggestion[] = showSuggestions && !disabled && !isSearching
+    ? (Array.isArray(placesQuery.data) ? placesQuery.data : []).map((item) => ({
+      place_id: item.place_id,
+      display_name: item.display_name,
+      lat: item.lat,
+      lon: item.lon,
+    }))
+    : []
 
   useEffect(() => {
     function onClick(e: MouseEvent) {
       if (!ref.current) return
       if (!(e.target instanceof Node)) return
       if (!ref.current.contains(e.target)) {
-        setSuggestions([])
+        setShowSuggestions(false)
       }
     }
 
@@ -82,8 +59,7 @@ export default function DestinationInput({
   }, [])
 
   const handleSelect = (s: Suggestion) => {
-    setQuery(s.display_name)
-    setSuggestions([])
+    setShowSuggestions(false)
     onChange(s.display_name)
     if (onSelect) onSelect(s)
   }
@@ -113,7 +89,8 @@ export default function DestinationInput({
         value={query}
         required={required}
         onChange={(e) => {
-          setQuery(e.target.value)
+          setShowSuggestions(true)
+          setActive(null)
           onChange(e.target.value)
         }}
         onKeyDown={onKeyDown}
@@ -155,6 +132,11 @@ export default function DestinationInput({
           <span className="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
         </div>
       )}
+      {placesQuery.isError ? (
+        <small className="form-text text-danger" role="status">
+          Location suggestions are temporarily unavailable.
+        </small>
+      ) : null}
     </div>
   )
 }

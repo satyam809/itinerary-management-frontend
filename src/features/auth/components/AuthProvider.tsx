@@ -1,13 +1,16 @@
 "use client"
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react"
+import { createContext, useCallback, useContext, useMemo } from "react"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { apiFetch, clearToken, getToken, setToken } from "@/services/api"
+import { queryKeys } from "@/lib/queryKeys"
 
 export type AuthUser = {
   id: string
   name: string | null
   email: string
   image: string | null
+  role: "user" | "super_admin"
 }
 
 type AuthContextValue = {
@@ -21,38 +24,47 @@ type AuthContextValue = {
 const AuthContext = createContext<AuthContextValue | null>(null)
 
 export default function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = useState<AuthUser | null>(null)
-  const [isLoading, setIsLoading] = useState(true)
-
-  useEffect(() => {
-    const token = getToken()
-    if (!token) {
-      setIsLoading(false)
-      return
-    }
-
-    apiFetch("/auth/me")
-      .then((data) => setUser(data.user))
-      .catch(() => {
+  const queryClient = useQueryClient()
+  const hasToken = Boolean(getToken())
+  const currentUserQuery = useQuery({
+    queryKey: queryKeys.auth.current,
+    queryFn: async () => {
+      try {
+        return await apiFetch("/auth/me")
+      } catch (error) {
         clearToken()
-        setUser(null)
-      })
-      .finally(() => setIsLoading(false))
-  }, [])
+        throw error
+      }
+    },
+    enabled: hasToken,
+    staleTime: 5 * 60_000,
+    retry: false,
+  })
+  const { mutateAsync: signIn } = useMutation({
+    mutationFn: (credential: string) =>
+      apiFetch("/auth/google", {
+        method: "POST",
+        body: JSON.stringify({ credential }),
+      }),
+    onSuccess: (data) => {
+      setToken(data.token)
+      queryClient.setQueryData(queryKeys.auth.current, data)
+    },
+  })
+  const user = (currentUserQuery.isError ? null : currentUserQuery.data?.user ?? null) as AuthUser | null
+  const isLoading = hasToken && currentUserQuery.isPending
 
-  const signInWithGoogle = useCallback(async (credential: string) => {
-    const data = await apiFetch("/auth/google", {
-      method: "POST",
-      body: JSON.stringify({ credential }),
-    })
-    setToken(data.token)
-    setUser(data.user)
-  }, [])
+  const signInWithGoogle = useCallback(
+    async (credential: string) => {
+      await signIn(credential)
+    },
+    [signIn],
+  )
 
   const signOut = useCallback(() => {
     clearToken()
-    setUser(null)
-  }, [])
+    queryClient.clear()
+  }, [queryClient])
 
   const value = useMemo<AuthContextValue>(
     () => ({

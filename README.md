@@ -18,6 +18,10 @@ bun dev
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
+## Server state
+
+TanStack Query is provided at the app root. API-backed reads and writes should use the reusable feature hooks; query results stay fresh for 30 seconds, are refetched on window focus, and are retried once by default. Mutations invalidate the related query keys so active screens stay synchronized.
+
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.

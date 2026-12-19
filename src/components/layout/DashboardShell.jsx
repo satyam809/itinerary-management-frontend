@@ -4,14 +4,17 @@ import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import Header from "@/components/layout/Header";
 import Sidebar from "@/components/layout/Sidebar";
+import Breadcrumbs from "@/components/layout/Breadcrumbs";
 
 export default function DashboardShell({ children }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const [previousPathname, setPreviousPathname] = useState(pathname);
 
-  useEffect(() => {
+  if (pathname !== previousPathname) {
+    setPreviousPathname(pathname);
     setOpen(false);
-  }, [pathname]);
+  }
 
   useEffect(() => {
     if (!open) return undefined;
@@ -31,7 +34,7 @@ export default function DashboardShell({ children }) {
   }, [open]);
 
   return (
-    <div className="d-flex min-vh-100">
+    <div className="d-flex min-vh-100 itinerary-dashboard-layout">
       {open ? (
         <button
           type="button"
@@ -41,9 +44,10 @@ export default function DashboardShell({ children }) {
         />
       ) : null}
       <Sidebar open={open} onClose={() => setOpen(false)} />
-      <div className="d-flex flex-column flex-grow-1 min-w-0">
+      <div className="d-flex flex-column flex-grow-1 min-w-0 itinerary-dashboard-main">
         <Header menuOpen={open} onMenuClick={() => setOpen((current) => !current)} />
-        <div className="flex-grow-1 overflow-auto">{children}</div>
+        <Breadcrumbs />
+        <div className="flex-grow-1 itinerary-dashboard-content">{children}</div>
       </div>
     </div>
   );
